@@ -1,463 +1,190 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Sistema de control y registro de horas extras del personal técnico.">
-    <title>Control de Horas Extras</title>
-  <script type="module" crossorigin src="/control-horas-extras/assets/index-BlZ-WXg2.js"></script>
-  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-DWkLy4Ca.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Sistema de control y registro de horas extras del personal técnico.">
+<title>Control de Horas Extras</title>
+  <script type="module" crossorigin src="/control-horas-extras/assets/index-_vothurI.js"></script>
+  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-Bpp8CxJv.css">
 </head>
 <body>
 
-    <!-- INICIO DE SESIÓN -->
-    <main class="login-container" id="login-container">
-        <section class="login-card">
-            <div class="login-header">
-                <div class="logo"><span>HE</span></div>
-                <h1>Control de Horas Extras</h1>
-                <p>Sistema de registro y seguimiento de horas extras del personal técnico.</p>
-            </div>
+<!-- LOGIN -->
+<main class="login-container" id="login-container">
+<section class="login-card">
+<div class="login-header"><div class="logo"><span>HE</span></div><h1>Control de Horas Extras</h1><p>Sistema de registro y seguimiento de horas extras del personal técnico.</p></div>
+<form id="login-form" method="post">
+<div class="form-group"><label for="username">Usuario</label><input type="text" id="username" name="username" placeholder="Ingrese su usuario" autocomplete="username" required></div>
+<div class="form-group"><label for="password">Contraseña</label><div class="password-field"><input type="password" id="password" name="password" placeholder="Ingrese su contraseña" autocomplete="current-password" required><button type="button" id="toggle-login-password" class="toggle-password" title="Mostrar contraseña">👁</button></div></div>
+<button type="submit" id="login-button">Iniciar sesión</button><p id="login-message" class="login-message"></p>
+</form>
+<footer class="login-footer"><p>Acceso exclusivo para personal autorizado.</p><p>© 2026 Control de Horas Extras</p></footer>
+</section>
+</main>
 
-            <form id="login-form" method="post">
-                <div class="form-group">
-                    <label for="username">Usuario</label>
-                    <input type="text" id="username" name="username" placeholder="Ingrese su usuario" autocomplete="username" required>
-                </div>
+<!-- CAMBIO OBLIGATORIO -->
+<main class="login-container" id="change-password-container" hidden>
+<section class="login-card">
+<div class="login-header"><div class="logo"><span>HE</span></div><h1>Cambiar contraseña</h1><p>Para continuar, debe establecer una nueva contraseña personal.</p></div>
+<form id="change-password-form">
+<div class="form-group"><label for="new-password">Nueva contraseña</label><div class="password-field"><input type="password" id="new-password" name="new-password" placeholder="Ingrese su nueva contraseña" minlength="8" maxlength="128" autocomplete="new-password" required><button type="button" id="toggle-new-password" class="toggle-password" title="Mostrar contraseña">👁</button></div></div>
+<div class="form-group"><label for="confirm-password">Confirmar nueva contraseña</label><div class="password-field"><input type="password" id="confirm-password" name="confirm-password" placeholder="Repita la nueva contraseña" minlength="8" maxlength="128" autocomplete="new-password" required><button type="button" id="toggle-confirm-password" class="toggle-password" title="Mostrar contraseña">👁</button></div></div>
+<p id="password-change-message" class="login-message"></p>
+<button type="submit" id="change-password-button">Cambiar contraseña</button>
+</form>
+<div class="login-footer"><p>La contraseña debe tener al menos 8 caracteres.</p><p>Incluya mayúsculas, minúsculas, números y símbolos.</p></div>
+</section>
+</main>
 
-                <div class="form-group">
-                    <label for="password">Contraseña</label>
-                    <div class="password-field">
-                        <input type="password" id="password" name="password" placeholder="Ingrese su contraseña" autocomplete="current-password" required>
-                        <button type="button" id="toggle-login-password" class="toggle-password" title="Mostrar contraseña">👁</button>
-                    </div>
-                </div>
+<!-- PANEL PRINCIPAL -->
+<main class="dashboard-container" id="dashboard-container" hidden>
 
-                <button type="submit" id="login-button">Iniciar sesión</button>
-                <p id="login-message" class="login-message"></p>
-            </form>
+<header class="dashboard-header">
+<div class="dashboard-brand">
+<div class="logo logo-small"><span>HE</span></div>
+<div class="brand-text">
+<h1>Control de Horas Extras</h1>
+<p>Administración RADIO y WIFI</p>
+<span id="header-month-badge" class="month-badge">Noviembre 2026</span>
+</div>
+</div>
+<div class="header-user">
+<div id="header-avatar" class="avatar">R</div>
+<div class="header-user-info">
+<strong id="welcome-name">Bienvenido</strong>
+<span id="welcome-role"></span>
+</div>
+<button type="button" id="logout-button">Cerrar Sesión</button>
+</div>
+</header>
 
-            <footer class="login-footer">
-                <p>Acceso exclusivo para personal autorizado.</p>
-                <p>© 2026 Control de Horas Extras</p>
-            </footer>
-        </section>
-    </main>
+<!-- PESTAÑAS - SIN FERIADOS -->
+<nav class="tabs-nav" id="tabs-nav">
+<button type="button" class="tab-button active" id="tab-panel" data-tab="panel">Panel</button>
+<button type="button" class="tab-button" id="tab-registrar" data-tab="registrar">Registrar Horas</button>
+<button type="button" class="tab-button" id="tab-tecnicos" data-tab="tecnicos">Técnicos</button>
+<button type="button" class="tab-button" id="tab-resumen" data-tab="resumen">Resumen Mensual</button>
+</nav>
 
-    <!-- CAMBIO OBLIGATORIO DE CONTRASEÑA -->
-    <main class="login-container" id="change-password-container" hidden>
-        <section class="login-card">
-            <div class="login-header">
-                <div class="logo"><span>HE</span></div>
-                <h1>Cambiar contraseña</h1>
-                <p>Para continuar, debe establecer una nueva contraseña personal.</p>
-            </div>
+<div class="dashboard-wrap">
 
-            <form id="change-password-form">
-                <div class="form-group">
-                    <label for="new-password">Nueva contraseña</label>
-                    <div class="password-field">
-                        <input type="password" id="new-password" name="new-password" placeholder="Ingrese su nueva contraseña" minlength="8" maxlength="128" autocomplete="new-password" required>
-                        <button type="button" id="toggle-new-password" class="toggle-password" title="Mostrar contraseña">👁</button>
-                    </div>
-                </div>
+<!-- ===== PANEL ===== -->
+<div class="tab-content active" id="tab-content-panel">
+<section class="panel-intro"><h2 id="panel-title">Panel de Administrador</h2><p id="panel-subtitle">Resumen general del sistema</p></section>
 
-                <div class="form-group">
-                    <label for="confirm-password">Confirmar nueva contraseña</label>
-                    <div class="password-field">
-                        <input type="password" id="confirm-password" name="confirm-password" placeholder="Repita la nueva contraseña" minlength="8" maxlength="128" autocomplete="new-password" required>
-                        <button type="button" id="toggle-confirm-password" class="toggle-password" title="Mostrar contraseña">👁</button>
-                    </div>
-                </div>
+<!-- KPIs -->
+<section class="kpi-grid" aria-label="Resumen general">
+<div class="kpi-card"><div class="kpi-top"><span>Total Horas Mes</span><span class="kpi-icon kpi-blue">◷</span></div><strong id="kpi-total-horas-mes">0.00 h</strong><small id="kpi-total-horas-mes-sub">Horas revisadas del mes</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Técnicos Activos</span><span class="kpi-icon kpi-green">👥</span></div><strong id="kpi-tecnicos-activos">0</strong><small>Personal técnico activo</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Casos Pendientes</span><span class="kpi-icon kpi-amber">⚠</span></div><strong id="kpi-casos-pendientes">0</strong><small>Registros sin revisar</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Alertas Enviadas</span><span class="kpi-icon kpi-violet">🔔</span></div><strong id="kpi-alertas-enviadas">0</strong><small>Notificaciones del mes</small></div>
+</section>
 
-                <p id="password-change-message" class="login-message"></p>
+<!-- RESUMEN MENSUAL EN PANEL -->
+<section class="dashboard-content" id="hours-module">
+<div class="module-header"><div><h2>Control de horas extras</h2><p id="hours-module-description"></p></div></div>
 
-                <button type="submit" id="change-password-button">Cambiar contraseña</button>
-            </form>
+<section id="admin-hours-summary" class="hours-summary" hidden>
+<div class="summary-header"><div><h3>Resumen Mensual - <span id="summary-month-label">Noviembre 2026</span></h3><p>Acumulado de horas extras revisadas del mes seleccionado. Solo se suman las horas con Revisión: Revisada.</p></div>
+<div class="summary-month"><label for="summary-month">Mes de consulta</label><input type="month" id="summary-month"><label for="summary-area-filter">Filtrar por área</label><select id="summary-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div></div>
+<div class="table-container"><table>
+<thead><tr><th>Técnico</th><th>Usuario</th><th>Área</th><th>Total Horas</th><th>Progreso</th><th>Estado</th></tr></thead>
+<tbody id="admin-summary-table-body"><tr><td colspan="6">Cargando resumen...</td></tr></tbody>
+<tfoot><tr class="summary-total-row"><th colspan="3">TOTAL GENERAL</th><th id="admin-summary-total">0.00 h</th><th></th><th></th></tr></tfoot>
+</table>
+<div class="hours-legend"><span class="hours-legend-label">Leyenda por total mensual:</span><span class="hours-total-cell hours-0-10">0 - 10 h</span><span class="hours-total-cell hours-11-15">11 - 15 h</span><span class="hours-total-cell hours-16-20">16 - 20 h</span><span class="hours-total-cell hours-21-25">21 - 25 h</span><span class="hours-total-cell hours-25-30">26 - 30 h</span><span class="hours-total-cell hours-31-40">31 - 40 h</span></div>
+</div>
+</section>
 
-            <div class="login-footer">
-                <p>La contraseña debe tener al menos 8 caracteres.</p>
-                <p>Incluya mayúsculas, minúsculas, números y símbolos.</p>
-            </div>
-        </section>
-    </main>
+<section id="technician-hours-summary" class="hours-summary" hidden>
+<div class="summary-header"><div><h3>Mis horas extras acumuladas</h3><p>Horas revisadas durante el mes seleccionado. Solo se suman las horas que ya fueron revisadas.</p></div>
+<div class="summary-month"><label for="technician-summary-month">Mes de consulta</label><input type="month" id="technician-summary-month"></div></div>
+<div id="technician-hours-total" class="hours-total-box"><span>Total acumulado</span><strong id="technician-hours-total-value">0.00 h</strong></div>
+</section>
+</section>
+</div>
 
-    <!-- PANEL PRINCIPAL -->
-    <main class="dashboard-container" id="dashboard-container" hidden>
+<!-- ===== REGISTRAR HORAS - CON DOS FECHAS ===== -->
+<div class="tab-content" id="tab-content-registrar" hidden>
+<section class="dashboard-content" id="new-activity-section">
+<div class="module-header"><div><h2>Registrar nueva actividad</h2><p>Registro de actividades y horas extras del personal técnico.</p></div></div>
+<div id="hours-form-container">
+<form id="hours-form">
+<div class="form-grid">
+<div class="form-group full-width" id="technician-select-container" hidden>
+<label for="hours-technician">Técnico al que se acreditan las horas</label>
+<input type="text" id="buscar-tecnico" placeholder="Buscar técnico... escribe 4 letras del nombre" autocomplete="off" class="search-input">
+<select id="hours-technician" name="tecnico_id"><option value="">Seleccione un técnico</option></select>
+</div>
+<div class="form-group"><label for="activity-area">Área donde se realizó la actividad</label><select id="activity-area" name="area" required><option value="">Seleccione un área</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div>
+<div class="form-group"><label for="case-number">Número de caso o tarea</label><input type="text" id="case-number" name="numero_caso" placeholder="Ingrese el número de caso" maxlength="100" required></div>
+<!-- FECHA 1 - GENERACION - CONTROL 2 DIAS -->
+<div class="form-group"><label for="case-generation-date">Fecha de generación del caso</label><input type="date" id="case-generation-date" name="fecha_generacion_caso" required></div>
+<div class="form-group full-width"><p id="hours-deadline-message" class="form-message"></p></div>
+<!-- FECHA 2 - ACTIVIDAD -->
+<div class="form-group"><label for="activity-date">Fecha de realización de la actividad</label><input type="date" id="activity-date" name="fecha_actividad" required><p id="fecha-feriado-mensaje"></p></div>
+<div class="form-group"><label for="start-time">Hora de inicio</label><input type="time" id="start-time" name="hora_inicio" required></div>
+<div class="form-group"><label for="end-time">Hora de fin</label><input type="time" id="end-time" name="hora_fin" required></div>
+<div class="form-group full-width"><label for="activity-description">Descripción de la actividad realizada</label><textarea id="activity-description" name="actividad" rows="3" placeholder="Describa el trabajo realizado" maxlength="1000" required></textarea></div>
+<div class="form-group full-width"><label for="activity-observations">Observaciones</label><textarea id="activity-observations" name="observaciones" rows="3" placeholder="Observaciones adicionales (opcional)" maxlength="1000"></textarea></div>
+</div>
+<div class="hours-form-actions"><button type="submit" id="save-hours-button">Registrar horas extras</button><button type="reset" id="reset-hours-button">Limpiar formulario</button></div>
+<p id="hours-message" class="form-message"></p>
+</form>
+</div>
+</section>
+</div>
 
-        <header class="dashboard-header">
-            <div class="dashboard-brand">
-                <div class="logo logo-small"><span>HE</span></div>
-                <div>
-                    <h1>Control de Horas Extras</h1>
-                    <p>Panel del sistema</p>
-                </div>
-            </div>
-            <button type="button" id="logout-button">Cerrar sesión</button>
-        </header>
+<!-- ===== TECNICOS ===== -->
+<div class="tab-content" id="tab-content-tecnicos" hidden>
+<section class="dashboard-content" id="technicians-list-section">
+<div class="module-header"><div><h2>Técnicos registrados</h2><p>Listado del personal técnico, clasificado por área.</p></div></div>
+<div class="search-container"><input type="text" id="buscar-tecnico-listado" placeholder="Buscar por nombre o usuario..."></div>
+<div class="technician-list"><div class="table-container"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Área</th><th>Estado</th></tr></thead><tbody id="technicians-list-table-body"><tr><td colspan="4">Cargando técnicos...</td></tr></tbody></table></div>
+<div id="technicians-pagination" class="pagination-container"><button type="button" id="technicians-prev-page" disabled>Anterior</button><span id="technicians-page-info">Página 1</span><button type="button" id="technicians-next-page" disabled>Siguiente</button></div></div>
+</section>
 
-        <section class="welcome-section">
-            <h2 id="welcome-name">Bienvenido</h2>
-            <p id="welcome-role"></p>
-        </section>
+<section class="dashboard-content" id="technician-management-section">
+<div class="module-header"><div><h2>Gestión de técnicos</h2><p>Administración de las cuentas del personal técnico.</p></div><button type="button" id="show-technician-form">+ Registrar técnico</button></div>
+<div id="technician-form-container" hidden>
+<h3 id="technician-form-title">Registrar nuevo técnico</h3>
+<form id="technician-form">
+<div class="form-group"><label for="technician-name">Nombre completo</label><input type="text" id="technician-name" name="nombre_completo" placeholder="Ingrese el nombre completo" required minlength="3" maxlength="120"></div>
+<div class="form-group"><label for="technician-username">Nombre de usuario</label><input type="text" id="technician-username" name="usuario" placeholder="Ejemplo: jlopez" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]+"></div>
+<div class="form-group"><label for="technician-cedula">Cédula *</label><input type="text" id="technician-cedula" name="technician-cedula" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="Ej: 0922770516" required></div>
+<div class="form-group"><label for="technician-area">Área</label><select id="technician-area" name="area" required><option value="">Seleccione un área</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option><option value="Ambas">Ambas</option></select></div>
+<div class="technician-form-actions"><button type="submit" id="save-technician-button">Registrar técnico</button><button type="button" id="cancel-technician-button">Cancelar</button></div>
+<p id="technician-message" class="form-message"></p>
+</form>
+</div>
+<div class="form-group"><input type="text" id="buscar-tecnico-gestion" placeholder="Buscar por nombre, usuario o cédula"></div>
+<div class="table-container"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Cédula</th><th>Área</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="technicians-table-body"></tbody></table></div>
+<div id="technicians-management-pagination" class="pagination"><button type="button" id="technicians-management-prev-page">Anterior</button><span id="technicians-management-page-info"></span><button type="button" id="technicians-management-next-page">Siguiente</button></div>
+</section>
+</div>
 
-        <div class="dashboard-wrap">
+<!-- ===== RESUMEN MENSUAL / REGISTROS ===== -->
+<div class="tab-content" id="tab-content-resumen" hidden>
+<section class="dashboard-content" id="all-technicians-records-section">
+<div class="module-header"><div><h2>Registros de todos los técnicos</h2><p>Consulta y exportación de registros por área de trabajo.</p></div>
+<div class="export-controls"><div class="form-group"><label for="export-area-filter">Área para exportar</label><select id="export-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div><button type="button" id="export-hours-csv-button">Exportar CSV</button></div></div>
+<p id="export-message" class="form-message"></p>
+<div id="hours-records-section" class="hours-list">
+<div class="hours-list-header"><div><h2 id="hours-list-title">Registros de horas extras</h2><p>Consulta de actividades registradas y estado de revisión.</p></div>
+<div class="export-controls filters-bar">
+<div class="form-group"><label for="hours-month-filter">Filtrar por mes</label><select id="hours-month-filter"><option value="todos">Todos los meses</option></select><small id="hours-month-text">Mostrando solo el mes actual.</small></div>
+<div id="hours-area-filter-container" class="form-group" hidden><label for="hours-area-filter">Filtrar por área</label><select id="hours-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div>
+<div id="hours-technician-filter-container" class="form-group" hidden><label for="hours-technician-filter">Filtrar por usuario</label><select id="hours-technician-filter"><option value="">Todos los usuarios</option></select></div>
+<div class="form-group"><label for="hours-sort-filter">Ordenar por horas extras</label><select id="hours-sort-filter"><option value="desc">Mayor a menor</option><option value="asc">Menor a mayor</option></select></div>
+</div></div>
+<div class="table-container"><table><thead><tr><th>N.º de caso</th><th>Fecha generación</th><th>Fecha actividad</th><th>Técnico</th><th>Horario</th><th>Total horas</th><th>Descripción</th><th>Observaciones</th><th>Registrado por</th><th>Estado</th><th>Revisión</th><th>Acciones</th></tr></thead><tbody id="hours-table-body"><tr><td colspan="12">Cargando registros...</td></tr></tbody></table></div>
+<div id="hours-records-pagination" class="pagination-container"><button type="button" id="hours-prev-page" disabled>Anterior</button><span id="hours-page-info">Página 1 de 1</span><button type="button" id="hours-next-page" disabled>Siguiente</button></div>
+</div>
+</section>
+</div>
 
-        <!-- 1. REGISTROS DE TODOS LOS TÉCNICOS -->
-        <section class="dashboard-content" id="all-technicians-records-section" hidden>
-            <div class="module-header">
-                <div>
-                    <h2>Registros de todos los técnicos</h2>
-                    <p>Consulta y exportación de registros por área de trabajo.</p>
-                </div>
-                <div class="export-controls">
-                    <div class="form-group">
-                        <label for="export-area-filter">Área para exportar</label>
-                        <select id="export-area-filter">
-                            <option value="todos">Todas las áreas</option>
-                            <option value="Radio">Radio</option>
-                            <option value="WiFi">WiFi</option>
-                        </select>
-                    </div>
-                    <button type="button" id="export-hours-csv-button">Exportar CSV</button>
-                </div>
-            </div>
-
-            <p id="export-message" class="form-message"></p>
-
-            <div id="hours-records-section" class="hours-list" hidden>
-                <div class="hours-list-header">
-                    <div>
-                        <h2 id="hours-list-title">Registros de horas extras</h2>
-                        <p>Consulta de actividades registradas y estado de revisión.</p>
-                    </div>
-                    <div class="export-controls filters-bar">
-                        <div class="form-group">
-                            <label for="hours-month-filter">Filtrar por mes</label>
-                            <select id="hours-month-filter">
-                                <option value="todos">Todos los meses</option>
-                            </select>
-                            <small id="hours-month-text">Mostrando solo el mes actual.</small>
-                        </div>
-                        <div id="hours-area-filter-container" class="form-group" hidden>
-                            <label for="hours-area-filter">Filtrar por área</label>
-                            <select id="hours-area-filter">
-                                <option value="todos">Todas las áreas</option>
-                                <option value="Radio">Radio</option>
-                                <option value="WiFi">WiFi</option>
-                            </select>
-                        </div>
-                        <div id="hours-technician-filter-container" class="form-group" hidden>
-                            <label for="hours-technician-filter">Filtrar por usuario</label>
-                            <select id="hours-technician-filter">
-                                <option value="">Todos los usuarios</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="hours-sort-filter">Ordenar por horas extras</label>
-                            <select id="hours-sort-filter">
-                                <option value="desc">Mayor a menor</option>
-                                <option value="asc">Menor a mayor</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>N.º de caso</th>
-                                <th>Fecha generación</th>
-                                <th>Fecha actividad</th>
-                                <th>Técnico</th>
-                                <th>Horario</th>
-                                <th>Total horas</th>
-                                <th>Descripción</th>
-                                <th>Observaciones</th>
-                                <th>Registrado por</th>
-                                <th>Estado</th>
-                                <th>Revisión</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="hours-table-body">
-                            <tr><td colspan="12">Cargando registros...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="hours-records-pagination" class="pagination-container">
-                    <button type="button" id="hours-prev-page" disabled>Anterior</button>
-                    <span id="hours-page-info">Página 1 de 1</span>
-                    <button type="button" id="hours-next-page" disabled>Siguiente</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. CONTROL DE HORAS EXTRAS -->
-        <section class="dashboard-content" id="hours-module" hidden>
-            <div class="module-header">
-                <div>
-                    <h2>Control de horas extras</h2>
-                    <p id="hours-module-description"></p>
-                </div>
-            </div>
-
-            <!-- RESUMEN MENSUAL PARA ADMINISTRADOR -->
-            <section id="admin-hours-summary" class="hours-summary" hidden>
-                <div class="summary-header">
-                    <div>
-                        <h3>Resumen mensual por área y técnico</h3>
-                        <p>Acumulado de horas extras revisadas del mes seleccionado. Solo se suman las horas con Revisión: Revisada.</p>
-                    </div>
-                    <div class="summary-month">
-                        <label for="summary-month">Mes de consulta</label>
-                        <input type="month" id="summary-month">
-                        <label for="summary-area-filter">Filtrar por área</label>
-                        <select id="summary-area-filter">
-                            <option value="todos">Todas las áreas</option>
-                            <option value="Radio">Radio</option>
-                            <option value="WiFi">WiFi</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Técnico</th>
-                                <th>Usuario</th>
-                                <th>Total de horas</th>
-                            </tr>
-                        </thead>
-                        <tbody id="admin-summary-table-body">
-                            <tr><td colspan="3">Cargando resumen...</td></tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="summary-total-row">
-                                <th colspan="2">TOTAL GENERAL</th>
-                                <th id="admin-summary-total">0.00 h</th>
-                            </tr>
-                        </tfoot>
-                    </table>
-                    <div class="hours-legend">
-                        <span class="hours-legend-label">Leyenda por total mensual:</span>
-                        <span class="hours-total-cell hours-0-10">0 - 10 h</span>
-                        <span class="hours-total-cell hours-11-15">11 - 15 h</span>
-                        <span class="hours-total-cell hours-16-20">16 - 20 h</span>
-                        <span class="hours-total-cell hours-21-25">21 - 25 h</span>
-                        <span class="hours-total-cell hours-25-30">26 - 30 h</span>
-                        <span class="hours-total-cell hours-31-40">31 - 40 h</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- RESUMEN MENSUAL PARA TÉCNICO -->
-            <section id="technician-hours-summary" class="hours-summary" hidden>
-                <div class="summary-header">
-                    <div>
-                        <h3>Mis horas extras acumuladas</h3>
-                        <p>Horas revisadas durante el mes seleccionado. Solo se suman las horas que ya fueron revisadas.</p>
-                    </div>
-                    <div class="summary-month">
-                        <label for="technician-summary-month">Mes de consulta</label>
-                        <input type="month" id="technician-summary-month">
-                    </div>
-                </div>
-                <div id="technician-hours-total" class="hours-total-box">
-                    <span>Total acumulado</span>
-                    <strong id="technician-hours-total-value">0.00 h</strong>
-                </div>
-            </section>
-        </section>
-
-        <!-- 3. REGISTRAR NUEVA ACTIVIDAD -->
-        <section class="dashboard-content" id="new-activity-section" hidden>
-            <div class="module-header">
-                <div>
-                    <h2>Registrar nueva actividad</h2>
-                    <p>Registro de actividades y horas extras del personal técnico.</p>
-                </div>
-            </div>
-
-            <div id="hours-form-container" hidden>
-                <form id="hours-form">
-                    <div class="form-grid">
-                        <div class="form-group full-width" id="technician-select-container" hidden>
-                            <label for="hours-technician">Técnico al que se acreditan las horas</label>
-                            <input type="text" id="buscar-tecnico" placeholder="Buscar técnico... escribe 4 letras del nombre" autocomplete="off" class="search-input">
-                            <select id="hours-technician" name="tecnico_id">
-                                <option value="">Seleccione un técnico</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="activity-area">Área donde se realizó la actividad</label>
-                            <select id="activity-area" name="area" required>
-                                <option value="">Seleccione un área</option>
-                                <option value="Radio">Radio</option>
-                                <option value="WiFi">WiFi</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="case-number">Número de caso o tarea</label>
-                            <input type="text" id="case-number" name="numero_caso" placeholder="Ingrese el número de caso" maxlength="100" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="case-generation-date">Fecha de generación del caso</label>
-                            <input type="date" id="case-generation-date" name="fecha_generacion_caso" required>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <p id="hours-deadline-message" class="form-message"></p>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="activity-date">Fecha de realización de la actividad</label>
-                            <input type="date" id="activity-date" name="fecha_actividad" required>
-                            <p id="fecha-feriado-mensaje"></p>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="start-time">Hora de inicio</label>
-                            <input type="time" id="start-time" name="hora_inicio" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="end-time">Hora de fin</label>
-                            <input type="time" id="end-time" name="hora_fin" required>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label for="activity-description">Descripción de la actividad realizada</label>
-                            <textarea id="activity-description" name="actividad" rows="3" placeholder="Describa el trabajo realizado" maxlength="1000" required></textarea>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label for="activity-observations">Observaciones</label>
-                            <textarea id="activity-observations" name="observaciones" rows="3" placeholder="Observaciones adicionales (opcional)" maxlength="1000"></textarea>
-                        </div>
-                    </div>
-
-                    <div class="hours-form-actions">
-                        <button type="submit" id="save-hours-button">Registrar horas extras</button>
-                        <button type="reset" id="reset-hours-button">Limpiar formulario</button>
-                    </div>
-                    <p id="hours-message" class="form-message"></p>
-                </form>
-            </div>
-        </section>
-
-        <!-- 4. TÉCNICOS REGISTRADOS -->
-        <section class="dashboard-content" id="technicians-list-section" hidden>
-            <div class="module-header">
-                <div>
-                    <h2>Técnicos registrados</h2>
-                    <p>Listado del personal técnico, clasificado por área.</p>
-                </div>
-            </div>
-            <div class="search-container">
-                <input type="text" id="buscar-tecnico-listado" placeholder="Buscar por nombre o usuario...">
-            </div>
-            <div class="technician-list">
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Nombre</th>
-                                <th>Usuario</th>
-                                <th>Área</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody id="technicians-list-table-body">
-                            <tr><td colspan="4">Cargando técnicos...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div id="technicians-pagination" class="pagination-container">
-                    <button type="button" id="technicians-prev-page" disabled>Anterior</button>
-                    <span id="technicians-page-info">Página 1</span>
-                    <button type="button" id="technicians-next-page" disabled>Siguiente</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- 5. GESTIÓN DE TÉCNICOS -->
-        <section class="dashboard-content" id="technician-management-section" hidden>
-            <div class="module-header">
-                <div>
-                    <h2>Gestión de técnicos</h2>
-                    <p>Administración de las cuentas del personal técnico.</p>
-                </div>
-                <button type="button" id="show-technician-form">+ Registrar técnico</button>
-            </div>
-
-            <div id="technician-form-container" hidden>
-                <h3 id="technician-form-title">Registrar nuevo técnico</h3>
-                <form id="technician-form">
-                    <div class="form-group">
-                        <label for="technician-name">Nombre completo</label>
-                        <input type="text" id="technician-name" name="nombre_completo" placeholder="Ingrese el nombre completo" required minlength="3" maxlength="120">
-                    </div>
-                    <div class="form-group">
-                        <label for="technician-username">Nombre de usuario</label>
-                        <input type="text" id="technician-username" name="usuario" placeholder="Ejemplo: jlopez" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]+">
-                    </div>
-                    <div class="form-group">
-                        <label for="technician-cedula">Cédula *</label>
-                        <input type="text" id="technician-cedula" name="technician-cedula" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="Ej: 0922770516" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="technician-area">Área</label>
-                        <select id="technician-area" name="area" required>
-                            <option value="">Seleccione un área</option>
-                            <option value="Radio">Radio</option>
-                            <option value="WiFi">WiFi</option>
-                            <option value="Ambas">Ambas</option>
-                        </select>
-                    </div>
-                    <div class="technician-form-actions">
-                        <button type="submit" id="save-technician-button">Registrar técnico</button>
-                        <button type="button" id="cancel-technician-button">Cancelar</button>
-                    </div>
-                    <p id="technician-message" class="form-message"></p>
-                </form>
-            </div>
-
-            <div class="form-group">
-                <input type="text" id="buscar-tecnico-gestion" placeholder="Buscar por nombre, usuario o cédula">
-            </div>
-
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Nombre</th>
-                            <th>Usuario</th>
-                            <th>Cédula</th>
-                            <th>Área</th>
-                            <th>Estado</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="technicians-table-body"></tbody>
-                </table>
-            </div>
-
-            <div id="technicians-management-pagination" class="pagination">
-                <button type="button" id="technicians-management-prev-page">Anterior</button>
-                <span id="technicians-management-page-info"></span>
-                <button type="button" id="technicians-management-next-page">Siguiente</button>
-            </div>
-        </section>
-
-        </div>
-    </main>
-
+</div>
+</main>
 </body>
 </html>
