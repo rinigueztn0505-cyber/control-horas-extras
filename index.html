@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Sistema de control y registro de horas extras del personal técnico.">
     <title>Control de Horas Extras</title>
-  <script type="module" crossorigin src="/control-horas-extras/assets/index-5eO3-E0O.js"></script>
+  <script type="module" crossorigin src="/control-horas-extras/assets/index-D4wbow--.js"></script>
   <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-BSFbxui6.css">
 </head>
 
@@ -163,6 +163,15 @@
 
             <!-- FILTROS Y ORDENAMIENTO -->
             <div class="export-controls">
+
+                <!-- FILTRO POR MES - NUEVO: solo muestra el mes seleccionado, no borra nada -->
+                <div class="form-group">
+                    <label for="hours-month-filter">Filtrar por mes</label>
+                    <select id="hours-month-filter">
+                        <option value="todos">Todos los meses</option>
+                    </select>
+                    <small id="hours-month-text">Mostrando solo el mes actual.</small>
+                </div>
 
                 <!-- FILTRO POR ÁREA -->
                 <div id="hours-area-filter-container" class="form-group" hidden>
