@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Sistema de control y registro de horas extras del personal técnico.">
 <title>Control de Horas Extras</title>
-  <script type="module" crossorigin src="/control-horas-extras/assets/index-C8yVuO_d.js"></script>
-  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-Btgw0Atn.css">
+  <script type="module" crossorigin src="/control-horas-extras/assets/index-BeT5stRi.js"></script>
+  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-DE4hJxUV.css">
 </head>
 <body>
 
@@ -21,7 +21,6 @@
 </form>
 <footer class="login-footer"><p>Acceso exclusivo para personal autorizado.</p><p>© 2026 Control de Horas Extras</p></footer>
 </section>
-
 </main>
 
 <!-- CAMBIO OBLIGATORIO -->
@@ -74,12 +73,12 @@
 <div class="tab-content active" id="tab-content-panel">
 <section class="panel-intro"><h2 id="panel-title">Panel de Administrador</h2><p id="panel-subtitle">Resumen general del sistema</p></section>
 
-<!-- KPIs - CLICABLES -->
+<!-- KPIs -->
 <section class="kpi-grid" aria-label="Resumen general">
-<div class="kpi-card kpi-clickable" id="kpi-card-total" role="button" tabindex="0" title="Ver registros revisados del mes"><div class="kpi-top"><span>Total Horas Mes</span><span class="kpi-icon kpi-blue">◷</span></div><strong id="kpi-total-horas-mes">0.00 h</strong><small id="kpi-total-horas-mes-sub">Horas revisadas del mes</small><span class="kpi-link">Ver revisados &rarr;</span></div>
-<div class="kpi-card kpi-clickable" id="kpi-card-tecnicos" role="button" tabindex="0" title="Ver técnicos"><div class="kpi-top"><span>Técnicos Activos</span><span class="kpi-icon kpi-green">👥</span></div><strong id="kpi-tecnicos-activos">0</strong><small>Personal técnico activo</small><span class="kpi-link">Ver técnicos &rarr;</span></div>
-<div class="kpi-card kpi-clickable" id="kpi-card-pendientes" role="button" tabindex="0" title="Ver casos pendientes del mes"><div class="kpi-top"><span>Casos Pendientes</span><span class="kpi-icon kpi-amber">⚠</span></div><strong id="kpi-casos-pendientes">0</strong><small>Registros sin revisar</small><span class="kpi-link">Ver casos pendientes &rarr;</span></div>
-<div class="kpi-card kpi-clickable" id="kpi-card-alertas" role="button" tabindex="0" title="Ver alertas enviadas del mes"><div class="kpi-top"><span>Alertas Enviadas</span><span class="kpi-icon kpi-violet">🔔</span></div><strong id="kpi-alertas-enviadas">0</strong><small>Notificaciones del mes</small><span class="kpi-link">Ver alertas &rarr;</span></div>
+<div class="kpi-card"><div class="kpi-top"><span>Total Horas Mes</span><span class="kpi-icon kpi-blue">◷</span></div><strong id="kpi-total-horas-mes">0.00 h</strong><small id="kpi-total-horas-mes-sub">Horas autorizadas del mes</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Técnicos Activos</span><span class="kpi-icon kpi-green">👥</span></div><strong id="kpi-tecnicos-activos">0</strong><small>Personal técnico activo</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Casos Pendientes</span><span class="kpi-icon kpi-amber">⚠</span></div><strong id="kpi-casos-pendientes">0</strong><small>Registros sin autorizar</small></div>
+<div class="kpi-card"><div class="kpi-top"><span>Alertas Enviadas</span><span class="kpi-icon kpi-violet">🔔</span></div><strong id="kpi-alertas-enviadas">0</strong><small>Notificaciones del mes</small></div>
 </section>
 
 <!-- RESUMEN MENSUAL EN PANEL -->
@@ -87,7 +86,7 @@
 <div class="module-header"><div><h2>Control de horas extras</h2><p id="hours-module-description"></p></div></div>
 
 <section id="admin-hours-summary" class="hours-summary" hidden>
-<div class="summary-header"><div><h3>Resumen Mensual - <span id="summary-month-label">Noviembre 2026</span></h3><p>Acumulado de horas extras revisadas del mes seleccionado. Solo se suman las horas con Revisión: Revisada.</p></div>
+<div class="summary-header"><div><h3>Resumen Mensual - <span id="summary-month-label">Noviembre 2026</span></h3><p>Acumulado de horas extras autorizadas del mes seleccionado. Solo se suman las horas con Autorización: Autorizada.</p></div>
 <div class="summary-month"><label for="summary-month">Mes de consulta</label><input type="month" id="summary-month"><label for="summary-area-filter">Filtrar por área</label><select id="summary-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div></div>
 <div class="table-container"><table>
 <thead><tr><th>Técnico</th><th>Usuario</th><th>Área</th><th>Total Horas</th><th>Progreso</th><th>Estado</th></tr></thead>
@@ -172,15 +171,14 @@
 <div class="export-controls"><div class="form-group"><label for="export-area-filter">Área para exportar</label><select id="export-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div><button type="button" id="export-hours-csv-button">Exportar CSV</button></div></div>
 <p id="export-message" class="form-message"></p>
 <div id="hours-records-section" class="hours-list">
-<div class="hours-list-header"><div><h2 id="hours-list-title">Registros de horas extras</h2><p>Consulta de actividades registradas y estado de revisión.</p></div>
+<div class="hours-list-header"><div><h2 id="hours-list-title">Registros de horas extras</h2><p>Consulta de actividades registradas y estado de autorización.</p></div>
 <div class="export-controls filters-bar">
 <div class="form-group"><label for="hours-month-filter">Filtrar por mes</label><select id="hours-month-filter"><option value="todos">Todos los meses</option></select><small id="hours-month-text">Mostrando solo el mes actual.</small></div>
 <div id="hours-area-filter-container" class="form-group" hidden><label for="hours-area-filter">Filtrar por área</label><select id="hours-area-filter"><option value="todos">Todas las áreas</option><option value="Radio">Radio</option><option value="WiFi">WiFi</option></select></div>
 <div id="hours-technician-filter-container" class="form-group" hidden><label for="hours-technician-filter">Filtrar por usuario</label><select id="hours-technician-filter"><option value="">Todos los usuarios</option></select></div>
-<div class="form-group"><label for="hours-revision-filter">Filtrar por revisión</label><select id="hours-revision-filter"><option value="todos">Todas</option><option value="pendiente">Solo pendientes</option><option value="revisada">Solo revisadas</option></select></div>
 <div class="form-group"><label for="hours-sort-filter">Ordenar por horas extras</label><select id="hours-sort-filter"><option value="desc">Mayor a menor</option><option value="asc">Menor a mayor</option></select></div>
 </div></div>
-<div class="table-container"><table><thead><tr><th>N.º de caso</th><th>Fecha generación</th><th>Fecha actividad</th><th>Técnico</th><th>Horario</th><th>Total horas</th><th>Descripción</th><th>Observaciones</th><th>Registrado por</th><th>Estado</th><th>Revisión</th><th>Acciones</th></tr></thead><tbody id="hours-table-body"><tr><td colspan="12">Cargando registros...</td></tr></tbody></table></div>
+<div class="table-container"><table><thead><tr><th>N.º de caso</th><th>Fecha generación</th><th>Fecha actividad</th><th>Técnico</th><th>Horario</th><th>Total horas</th><th>Descripción</th><th>Observaciones</th><th>Registrado por</th><th>Estado</th><th>Autorización</th><th>Acciones</th></tr></thead><tbody id="hours-table-body"><tr><td colspan="12">Cargando registros...</td></tr></tbody></table></div>
 <div id="hours-records-pagination" class="pagination-container"><button type="button" id="hours-prev-page" disabled>Anterior</button><span id="hours-page-info">Página 1 de 1</span><button type="button" id="hours-next-page" disabled>Siguiente</button></div>
 </div>
 </section>
@@ -188,15 +186,5 @@
 
 </div>
 </main>
-<!-- MODAL ALERTAS ENVIADAS -->
-<div id="alertas-modal" class="modal-overlay" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="alertas-modal-title">
-    <div class="modal-header"><div><h3 id="alertas-modal-title">Alertas enviadas</h3><p id="alertas-modal-sub">Notificaciones del mes seleccionado</p></div><button type="button" id="alertas-modal-cerrar" class="modal-close" aria-label="Cerrar">&times;</button></div>
-    <p id="alertas-modal-mensaje" class="form-message"></p>
-    <div class="table-container"><table><thead><tr><th>Fecha</th><th>Técnico</th><th>Título / Tipo</th><th>Horas</th><th>Mensaje</th><th>Estado</th></tr></thead><tbody id="alertas-table-body"><tr><td colspan="6">Cargando alertas...</td></tr></tbody></table></div>
-    <div class="modal-footer"><span id="alertas-modal-count"></span><button type="button" id="alertas-modal-cerrar-btn">Cerrar</button></div>
-  </div>
-</div>
-
 </body>
 </html>
