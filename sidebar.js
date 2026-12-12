@@ -76,7 +76,17 @@
         { texto: 'Accesos a consolas', vista: 'herr-accesos' },
         { texto: 'Checklist de cambios', vista: 'herr-checklist' }
       ]
-    }
+    },
+
+    { seccion: 'Reportes y análisis' },
+    { texto: 'Usuarios por día', icono: '👥', vista: 'rep-usuarios-dia' },
+    { texto: 'Análisis de usuario', icono: '🔍', vista: 'rep-analisis-usuario' },
+    { texto: 'Reporte mensual', icono: '📊', vista: 'rep-mensual' },
+    { texto: 'Uso por zonas', icono: '🗺️', vista: 'rep-zonas' },
+    { texto: 'Diagnóstico L1', icono: '🩺', vista: 'rep-diagnostico' },
+
+    { seccion: 'Proyecto' },
+    { texto: 'Hoja de ruta', icono: '🧭', vista: 'proyecto-ruta' }
   ];
 
   // Pantallas propias (las registra infra.js)
@@ -238,6 +248,7 @@
       }
 
       var b = crearBoton('sb-item', op.texto, op.icono);
+      if (op.vista) b.setAttribute('data-vista', op.vista);
       b.addEventListener('click', function () { alHacerClic(op, b); });
       sidebar.appendChild(b);
     });

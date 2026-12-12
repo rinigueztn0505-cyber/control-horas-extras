@@ -5,7 +5,43 @@
 (function () {
   var V = (window.SB_VISTAS = window.SB_VISTAS || {});
 
-  function D() { return window.INFRA_DATOS || { marcas: {}, controladoras: [], apsCaidosDetalle: [] }; }
+  // Datos base (infra-datos.js) + datos reales de Meraki si existen.
+  // Las organizaciones de Meraki reemplazan a las filas de ejemplo de esa marca.
+  function D() {
+    var base = window.INFRA_DATOS || { marcas: {}, controladoras: [], apsCaidosDetalle: [] };
+    var M = window.MERAKI_DATOS;
+    if (!M || !M.organizaciones) return base;
+
+    var ctrls = base.controladoras.filter(function (c) { return c.marca !== 'Meraki'; });
+    var nombresDemo = base.controladoras.filter(function (c) { return c.marca === 'Meraki'; })
+      .map(function (c) { return c.nombre; });
+    var caidos = base.apsCaidosDetalle.filter(function (a) { return nombresDemo.indexOf(a.controladora) === -1; });
+
+    M.organizaciones.forEach(function (o) {
+      var activos = o.aps.filter(function (a) { return a.estado !== 'dormant'; });
+      if (!activos.length) return;
+      var off = activos.filter(function (a) { return a.estado === 'offline'; });
+      var alert = activos.filter(function (a) { return a.estado === 'alerting'; }).length;
+      ctrls.push({
+        nombre: o.nombre, marca: 'Meraki', plataforma: 'Dashboard · en vivo', tipo: 'Nube',
+        cliente: o.nombre, ubicacion: 'Nube', acceso: '',
+        apsTotal: activos.length, apsCaidos: off.length, clientesConectados: null,
+        estado: off.length && off.length === activos.length ? 'Sin conexión' : (off.length || alert) ? 'Con alertas' : 'Operativa',
+        revision: M.generadoEn, enVivo: true
+      });
+      off.forEach(function (a) {
+        caidos.push({
+          ap: a.nombre, controladora: o.nombre + ' (Meraki)', cliente: o.nombre,
+          desde: (a.ultimoReporte || '').replace('T', ' ').replace(/\.\d+/, '').replace('Z', ' UTC'),
+          ticket: '—', enVivo: true
+        });
+      });
+    });
+
+    return { marcas: base.marcas, controladoras: ctrls, apsCaidosDetalle: caidos };
+  }
+
+  function vivo(x) { return x.enVivo ? ' <span class="iv-vivo" title="Dato real">● en vivo</span>' : ''; }
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -53,6 +89,17 @@
     return '<span class="iv-badge iv-' + t + '">' + esc(estado) + '</span>';
   }
 
+  // Mensaje grande tipo semáforo: lo urgente primero
+  function hero(caidos, conAlertas, totalAps) {
+    if (!totalAps) return '';
+    if (caidos) return '<div class="iv-hero iv-hero-error"><div class="iv-hero-ico">🔴</div><div><strong>' + num(caidos) +
+      (caidos === 1 ? ' equipo sin conexión' : ' equipos sin conexión') + '</strong><span>Revisa la lista de abajo: lo urgente está primero.</span></div></div>';
+    if (conAlertas) return '<div class="iv-hero iv-hero-alerta"><div class="iv-hero-ico">🟡</div><div><strong>Todo conectado, con ' + num(conAlertas) +
+      ' aviso(s)</strong><span>No hay equipos caídos, pero conviene revisar las alertas.</span></div></div>';
+    return '<div class="iv-hero iv-hero-ok"><div class="iv-hero-ico">🟢</div><div><strong>Todo funcionando</strong><span>' +
+      num(totalAps) + ' equipos en línea, sin novedades.</span></div></div>';
+  }
+
   function enlaceAcceso(c) {
     var url = c.acceso || consola(c.marca);
     if (!url) return '<span class="iv-muted">—</span>';
@@ -64,14 +111,14 @@
     if (!lista.length) return '<p class="iv-vacio">No hay controladoras con esos filtros.</p>';
     var filas = lista.map(function (c) {
       return '<tr>' +
-        '<td><strong>' + esc(c.nombre) + '</strong><br><small class="iv-muted">' + esc(c.plataforma) + '</small></td>' +
+        '<td><strong>' + esc(c.nombre) + '</strong>' + vivo(c) + '<br><small class="iv-muted">' + esc(c.plataforma) + '</small></td>' +
         (mostrarMarca ? '<td><button class="iv-chip" data-marca="' + esc(c.marca) + '" style="--c:' + colorMarca(c.marca) + '">' + esc(c.marca) + '</button></td>' : '') +
         '<td>' + esc(c.tipo) + '</td>' +
         '<td><button class="iv-chip iv-chip-cliente" data-cliente="' + esc(c.cliente) + '">' + esc(c.cliente) + '</button></td>' +
         '<td>' + esc(c.ubicacion) + '</td>' +
         '<td class="iv-num">' + num(c.apsTotal - c.apsCaidos) + ' / ' + num(c.apsTotal) +
           (c.apsCaidos ? '<br><small class="iv-rojo">' + num(c.apsCaidos) + ' caídos</small>' : '') + '</td>' +
-        '<td class="iv-num">' + num(c.clientesConectados) + '</td>' +
+        '<td class="iv-num">' + (c.clientesConectados == null ? '<span class="iv-muted">—</span>' : num(c.clientesConectados)) + '</td>' +
         '<td>' + badge(c.estado) + '</td>' +
         '<td>' + enlaceAcceso(c) + '</td>' +
         '<td><small class="iv-muted">' + esc(c.revision) + '</small></td>' +
@@ -127,6 +174,7 @@
     var todas = D().controladoras;
     cont.innerHTML =
       encabezado('Controladoras · Vista general', 'Todas las controladoras físicas y en la nube en un solo lugar') +
+      hero(sumar(todas, 'apsCaidos'), todas.filter(function (c) { return c.estado === 'Con alertas'; }).length, sumar(todas, 'apsTotal')) +
       kpisDe(todas) +
       '<div class="iv-grid2">' + barrasPorMarca(todas) +
       '<div class="iv-card"><h3>Novedades</h3>' + listaNovedades(todas) + '</div></div>' +
@@ -178,10 +226,10 @@
 
   /* ---------- Meraki en vivo (datos de meraki_estado.py) ---------- */
   var ESTADO_MK = {
-    online: { txt: 'En línea', tono: 'ok' },
-    alerting: { txt: 'Con alertas', tono: 'alerta' },
-    offline: { txt: 'Caído', tono: 'error' },
-    dormant: { txt: 'Inactivo', tono: 'gris' }
+    online: { txt: 'Funcionando', tono: 'ok' },
+    alerting: { txt: 'Con aviso', tono: 'alerta' },
+    offline: { txt: 'Sin conexión', tono: 'error' },
+    dormant: { txt: 'Sin uso', tono: 'gris' }
   };
   function badgeMk(e) {
     var x = ESTADO_MK[e] || { txt: e || '—', tono: 'gris' };
@@ -224,6 +272,7 @@
     contMeraki = cont;
     var M = window.MERAKI_DATOS;
     var edad = haceCuanto(M.generadoEn);
+    var orgsConAps = M.organizaciones.filter(function (o) { return o.aps.length; }).length;
     var aps = [];
     M.organizaciones.forEach(function (o) {
       o.aps.forEach(function (a) { a.org = o.nombre; aps.push(a); });
@@ -247,18 +296,19 @@
 
     cont.innerHTML =
       encabezado('Meraki · En vivo', 'Actualizado ' + edad.txt + ' · ' +
-        M.organizaciones.length + ' organización(es)', colorMarca('Meraki')) +
+        orgsConAps + ' organización(es) con APs', colorMarca('Meraki')) +
+      hero(off, alert, activos) +
       (edad.viejo ? '<p class="iv-viejo">⚠️ Los datos tienen más de 15 minutos. Revisa que el script esté corriendo con <code>--cada</code>.</p>' : '') +
       '<p><a class="iv-btn" href="https://dashboard.meraki.com" target="_blank" rel="noopener">Abrir Dashboard de Meraki ↗</a></p>' +
       '<div class="iv-kpis">' +
-        kpi('APs', num(aps.length), num(dorm) + ' inactivos') +
-        kpi('En línea', num(online), 'Funcionando normal', 'ok') +
-        kpi('Con alertas', num(alert), 'Revisar en Dashboard', alert ? 'alerta' : 'ok') +
-        kpi('Caídos', num(off), 'Sin conexión con Meraki', off ? 'alerta' : 'ok') +
+        kpi('Equipos (APs)', num(aps.length), num(dorm) + ' sin uso') +
+        kpi('Funcionando', num(online), 'Sin novedades', 'ok') +
+        kpi('Con aviso', num(alert), 'Conectados, pero revisar', alert ? 'alerta' : 'ok') +
+        kpi('Sin conexión', num(off), 'Caídos: atender primero', off ? 'alerta' : 'ok') +
         kpi('Disponibilidad', disp + ' %', 'Sin contar inactivos', off ? 'alerta' : 'ok') +
       '</div>' +
       '<div class="iv-card"><h3>Redes (sitios)</h3><div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr>' +
-        '<th>Organización</th><th>Red</th><th>APs</th><th>Caídos</th><th>Con alertas</th></tr></thead><tbody>' +
+        '<th>Organización</th><th>Red (sitio)</th><th>Equipos</th><th>Sin conexión</th><th>Con aviso</th></tr></thead><tbody>' +
         listaRedes.map(function (r) {
           return '<tr><td>' + esc(r.org) + '</td><td><strong>' + esc(r.red) + '</strong></td><td>' + num(r.total) + '</td>' +
             '<td>' + (r.off ? '<span class="iv-rojo">' + num(r.off) + '</span>' : '0') + '</td>' +
@@ -347,7 +397,7 @@
     return '<div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr>' +
       '<th>AP</th><th>Controladora</th><th>Cliente</th><th>Caído desde</th><th>Ticket</th></tr></thead><tbody>' +
       lista.map(function (a) {
-        return '<tr><td><strong>' + esc(a.ap) + '</strong></td><td>' + esc(a.controladora) + '</td>' +
+        return '<tr><td><strong>' + esc(a.ap) + '</strong>' + vivo(a) + '</td><td>' + esc(a.controladora) + '</td>' +
           '<td><button class="iv-chip iv-chip-cliente" data-cliente="' + esc(a.cliente) + '">' + esc(a.cliente) + '</button></td>' +
           '<td>' + esc(a.desde) + '</td><td>' + esc(a.ticket) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
