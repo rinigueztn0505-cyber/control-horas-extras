@@ -43,33 +43,9 @@
     { texto: 'Inspecciones', icono: '📋' },
 
     { seccion: 'Infraestructura' },
-    {
-      texto: 'Clientes', icono: '🏢',
-      sub: [
-        { texto: 'Controladoras por cliente', vista: 'ctrl-clientes' }
-      ]
-    },
-    {
-      texto: 'Controladoras', icono: '🖥️',
-      sub: [
-        { texto: 'Vista general', vista: 'ctrl-general' },
-        { texto: 'Huawei', vista: 'ctrl-marca:Huawei' },
-        { texto: 'Ruckus SmartZone', vista: 'ctrl-marca:Ruckus SmartZone' },
-        { texto: 'Ruckus One', vista: 'ctrl-marca:Ruckus One' },
-        { texto: 'Cisco', vista: 'ctrl-marca:Cisco' },
-        { texto: 'Meraki', vista: 'ctrl-marca:Meraki' },
-        { texto: 'Aruba Instant On', vista: 'ctrl-marca:Aruba Instant On' },
-        { texto: 'Grandstream', vista: 'ctrl-marca:Grandstream' },
-        { texto: 'TP-Link Omada', vista: 'ctrl-marca:TP-Link Omada' }
-      ]
-    },
-    {
-      texto: 'Equipos WiFi', icono: '📶',
-      sub: [
-        { texto: 'Resumen de APs', vista: 'wifi-resumen' },
-        { texto: 'APs caídos', vista: 'wifi-caidos' }
-      ]
-    },
+    { texto: 'Clientes', icono: '🏢', vista: 'clientes-buscar' },
+    { texto: 'Controladoras', icono: '🖥️', vista: 'ctrl-panel' },
+    { texto: 'Puntos de Acceso', icono: '📶', vista: 'aps-buscar' },
     {
       texto: 'Herramientas técnicas', icono: '🧰',
       sub: [
@@ -83,7 +59,7 @@
     { texto: 'Análisis de usuario', icono: '🔍', vista: 'rep-analisis-usuario' },
     { texto: 'Reporte mensual', icono: '📊', vista: 'rep-mensual' },
     { texto: 'Uso por zonas', icono: '🗺️', vista: 'rep-zonas' },
-    { texto: 'Diagnóstico L1', icono: '🩺', vista: 'rep-diagnostico' },
+    { texto: 'Diagnóstico', icono: '🩺', vista: 'rep-diagnostico' },
 
     { seccion: 'Proyecto' },
     { texto: 'Hoja de ruta', icono: '🧭', vista: 'proyecto-ruta' }

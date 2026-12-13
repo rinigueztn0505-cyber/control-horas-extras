@@ -133,6 +133,8 @@
   // Al hacer clic en una marca o cliente dentro de una tabla, abre su vista
   function activarChips(cont) {
     cont.addEventListener('click', function (e) {
+      var ir = e.target.closest('[data-ir]');
+      if (ir) { abrir(ir.getAttribute('data-ir')); return; }
       var m = e.target.closest('[data-marca]');
       if (m) { abrir('ctrl-marca:' + m.getAttribute('data-marca')); return; }
       var c = e.target.closest('[data-cliente]');
@@ -174,6 +176,7 @@
     var todas = D().controladoras;
     cont.innerHTML =
       encabezado('Controladoras · Vista general', 'Todas las controladoras físicas y en la nube en un solo lugar') +
+      '<button type="button" class="ap-atajo" data-ir="aps-buscar">🔎 <span>Buscar un AP por login, MAC, IP, serial…</span></button>' +
       hero(sumar(todas, 'apsCaidos'), todas.filter(function (c) { return c.estado === 'Con alertas'; }).length, sumar(todas, 'apsTotal')) +
       kpisDe(todas) +
       '<div class="iv-grid2">' + barrasPorMarca(todas) +
@@ -247,6 +250,8 @@
       var g = window.MERAKI_DATOS && window.MERAKI_DATOS.generadoEn;
       if (g && g !== genMeraki) {
         genMeraki = g;
+        // Aviso para otras pantallas (ej. Buscar APs) de que hay datos nuevos
+        try { window.dispatchEvent(new Event('meraki-actualizado')); } catch (e) {}
         if (contMeraki && contMeraki.isConnected && !contMeraki.hidden) {
           var q = contMeraki.querySelector('#mk-buscar'), e = contMeraki.querySelector('#mk-estado');
           var filtros = { q: q ? q.value : '', e: e ? e.value : '' };

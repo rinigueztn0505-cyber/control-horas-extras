@@ -1,0 +1,392 @@
+/* ===== CONTROLADORAS (JL) =====
+   Pantalla administrativa de las cajas: datos, alta disponibilidad,
+   licencias, alarmas y salud de cada controladora.
+   - Datos fijos: controladoras.local.js (no se sube a GitHub).
+   - En vivo: Meraki (meraki-datos.local.js).
+   - Ping, HA, alarmas y salud de las físicas: pendientes del colector.
+   - Los nombres editados se guardan en este navegador.
+*/
+(function () {
+  var V = (window.SB_VISTAS = window.SB_VISTAS || {});
+
+  var COLS = [
+    { k: 'nombre', t: 'Nombre' }, { k: 'estado', t: 'Estado' }, { k: 'ipPrivada', t: 'IP privada' },
+    { k: 'ipPublica', t: 'IP pública' }, { k: 'ha', t: 'HA' }, { k: 'ping', t: 'Ping' }, { k: 'aps', t: 'APs' },
+    { k: 'licencias', t: 'Licencias' }, { k: 'alarmas', t: 'Alarmas' }, { k: 'modelo', t: 'Modelo' },
+    { k: 'tipo', t: 'Tipo' }, { k: 'mac', t: 'MAC' }, { k: 'serie', t: 'Serie' }, { k: 'firmware', t: 'Firmware' }
+  ];
+  var DEFECTO = ['nombre', 'estado', 'ipPrivada', 'ipPublica', 'ha', 'ping', 'aps', 'licencias', 'alarmas'];
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function num(n) { return Number(n || 0).toLocaleString('es-EC'); }
+  function leer(clave, porDefecto) {
+    try { var v = JSON.parse(localStorage.getItem(clave) || 'null'); return v == null ? porDefecto : v; } catch (e) { return porDefecto; }
+  }
+  function guardar(clave, v) { try { localStorage.setItem(clave, JSON.stringify(v)); } catch (e) {} }
+  function guion(v) { return v === '' || v == null ? '<span class="iv-muted">—</span>' : esc(v); }
+  function color(m) { return window.AP_COLOR ? window.AP_COLOR(m) : '#5b7a99'; }
+
+  var alias = leer('ctrl-alias', {});
+  var cfg = leer('ctrl-config', { cols: DEFECTO.slice() });
+  var S = { q: '', sel: null, editando: null };
+
+  /* ---------- Armar la lista de controladoras ---------- */
+  function lista() {
+    var inv = {};
+    (window.CONTROLADORAS_INVENTARIO || []).forEach(function (x) { inv[x.id] = x; });
+    var aps = window.AP_DATOS ? window.AP_DATOS() : [];
+    var M = window.MERAKI_DATOS;
+    var edadMin = M && M.generadoEn ? (Date.now() - new Date(String(M.generadoEn).replace(' ', 'T'))) / 60000 : null;
+    var filas = [];
+
+    function agregar(marca, nombre) {
+      var id = marca + '|' + nombre, d = inv[id] || {};
+      var susAps = aps.filter(function (a) { return a.marca === marca && a.controladora === nombre; });
+      var f = {
+        id: id, marca: marca, nombreOriginal: nombre, nombre: alias[id] || nombre,
+        modelo: d.modelo || '', tipo: d.tipo || '', ipPrivada: d.ipPrivada || '', ipPublica: d.ipPublica || '',
+        mac: d.mac || '', serie: d.serie || '', firmware: d.firmware || '', consola: d.consola || '',
+        haPar: d.haPar || '', notas: d.notas || '',
+        licTotal: d.licenciasTotal === '' || d.licenciasTotal == null ? null : Number(d.licenciasTotal),
+        licVence: d.licenciasVence || '',
+        apsTotal: susAps.length || null,
+        apsOn: susAps.filter(function (a) { return a.estado !== 'offline'; }).length,
+        apsOff: susAps.filter(function (a) { return a.estado === 'offline'; }).length,
+        vivo: false, estado: 'sinconectar', alarmas: []
+      };
+      if (marca === 'Meraki') {
+        // Meraki es UNA controladora en la nube; sus organizaciones van dentro de la ficha
+        var propia = window.MERAKI_ORG_PROPIA || 'RADIOENLACE';
+        var merakiAps = aps.filter(function (a) { return a.marca === 'Meraki'; });
+        f.tipo = 'Nube'; f.ipPublica = 'nube'; f.modelo = 'Cisco Meraki Dashboard';
+        f.consola = f.consola || 'https://dashboard.meraki.com';
+        f.apsTotal = merakiAps.length || null;
+        f.apsOn = merakiAps.filter(function (a) { return a.estado !== 'offline'; }).length;
+        f.apsOff = merakiAps.length - f.apsOn;
+        f.apsPropios = merakiAps.filter(function (a) { return a.controladora === propia; }).length;
+        f.propia = propia;
+        if (M) {
+          f.vivo = true;
+          var srv = M.servicio || {};
+          f.respuestaMs = srv.respuestaMs == null ? null : srv.respuestaMs;
+          f.estado = edadMin == null || edadMin > 15 ? 'sinrespuesta' : (f.respuestaMs > 2000 ? 'lento' : 'enlinea');
+          if (f.estado === 'sinrespuesta') f.alarmas.push({ tono: 'error', txt: 'Sin respuesta de Meraki hace ' + Math.round(edadMin || 0) + ' min' });
+          if (f.estado === 'lento') f.alarmas.push({ tono: 'alerta', txt: 'Meraki responde lento (' + f.respuestaMs + ' ms)' });
+          if (srv.omitidas) f.alarmas.push({ tono: 'alerta', txt: srv.omitidas + ' organización(es) no respondieron' });
+          var orgP = (M.organizaciones || []).filter(function (o) { return o.nombre === propia; })[0];
+          var L = orgP && orgP.licencias;
+          if (L) {
+            var mr = L.dispositivos && (L.dispositivos.MR || L.dispositivos.wireless);
+            if (mr != null && f.licTotal == null) f.licTotal = Number(mr);
+            if (L.vence && !f.licVence) f.licVence = L.vence;
+            if (L.estado && L.estado !== 'OK') f.alarmas.push({ tono: 'alerta', txt: 'Licencias: ' + L.estado });
+          }
+          f.licUsadas = f.apsPropios;
+          // Organizaciones: las que da la API + las que no tienen acceso por API (del inventario)
+          var vistas = (M.organizaciones || []).map(function (o) {
+            return { nombre: o.nombre, aps: o.aps.length, api: true, propia: o.nombre === propia };
+          });
+          (window.MERAKI_ORGS_SIN_API || []).forEach(function (n) {
+            if (!vistas.some(function (o) { return o.nombre === n; })) vistas.push({ nombre: n, aps: null, api: false, propia: n === propia });
+          });
+          vistas.sort(function (a, b) { return (b.propia - a.propia) || a.nombre.localeCompare(b.nombre); });
+          f.orgs = vistas;
+        }
+      }
+      if (f.licTotal != null && f.marca === 'Meraki' && f.licUsadas != null) {
+        f.licLibres = f.licTotal - f.licUsadas;
+        if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
+      } else if (f.licTotal != null && f.apsTotal != null) {
+        f.licUsadas = f.apsTotal;
+        f.licLibres = f.licTotal - f.apsTotal;
+        if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
+      }
+      if (f.licVence) {
+        var dias = Math.round((new Date(f.licVence) - Date.now()) / 86400000);
+        if (!isNaN(dias) && dias <= 60) f.alarmas.push({ tono: dias < 0 ? 'error' : 'alerta', txt: dias < 0 ? 'Licencias vencidas' : 'Licencias vencen en ' + dias + ' días' });
+      }
+      filas.push(f);
+    }
+
+    (window.AP_ESTRUCTURA || []).forEach(function (e) {
+      var marca = e[0], nombres = e[1].slice();
+      if (marca === 'Meraki') { agregar('Meraki', 'Meraki'); return; }
+      nombres.forEach(function (n) { agregar(marca, n); });
+    });
+    return filas;
+  }
+
+  var ESTADOS = {
+    enlinea: ['En línea', 'ok'], lento: ['Lento', 'alerta'], sinrespuesta: ['Sin respuesta', 'error'],
+    viejo: ['Sin datos recientes', 'alerta'], sinping: ['Sin ping', 'error'], sinconectar: ['Sin conectar', 'gris']
+  };
+  function estadoHtml(f) {
+    var e = ESTADOS[f.estado];
+    return '<span class="iv-badge iv-' + e[1] + '">' + e[0] + '</span>';
+  }
+  function pendiente() { return '<span class="ct-pend" title="Se llenará con el colector">sin conectar</span>'; }
+
+  function celda(k, f) {
+    switch (k) {
+      case 'nombre':
+        if (S.editando === f.id) {
+          return '<span class="ct-edit"><input id="ct-alias" value="' + esc(f.nombre) + '" maxlength="40">' +
+            '<button type="button" class="ct-ok" data-guardar="' + esc(f.id) + '" title="Guardar">✔</button>' +
+            '<button type="button" class="ct-no" data-cancelar="1" title="Cancelar">✖</button></span>';
+        }
+        return '<span class="ct-nom"><i style="background:' + color(f.marca) + '"></i><b>' + esc(f.nombre) + '</b>' +
+          (f.nombre !== f.nombreOriginal ? '<small class="iv-muted"> (' + esc(f.marca === f.nombreOriginal ? f.marca : f.marca + ' ' + f.nombreOriginal) + ')</small>'
+            : '<small class="iv-muted"> ' + esc(f.marca === f.nombreOriginal ? 'nube' : f.marca) + '</small>') +
+          (f.vivo ? ' <span class="iv-vivo">● en vivo</span>' : '') +
+          '<button type="button" class="ct-lapiz" data-editar="' + esc(f.id) + '" title="Editar nombre">✏️</button></span>';
+      case 'estado': return estadoHtml(f);
+      case 'ha': return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
+      case 'ping':
+        if (f.respuestaMs != null) return '<span title="Tiempo de respuesta de la nube">' + num(f.respuestaMs) + ' ms</span>';
+        return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
+      case 'aps':
+        return f.apsTotal == null ? (f.vivo ? '0' : pendiente())
+          : num(f.apsOn) + ' / ' + num(f.apsTotal) + (f.apsOff ? ' <span class="iv-rojo">▼' + f.apsOff + '</span>' : '');
+      case 'licencias':
+        if (f.licLibres != null) return '<span class="' + (f.licLibres < 0 ? 'iv-rojo' : '') + '">' + num(f.licLibres) + ' libres</span>';
+        if (f.licTotal != null) return num(f.licTotal) + ' contratadas';
+        return '<span class="iv-muted">—</span>';
+      case 'alarmas':
+        if (f.alarmas.length) return f.alarmas.map(function (a) { return '<span class="ct-al ct-al-' + a.tono + '">' + esc(a.txt) + '</span>'; }).join('');
+        return f.vivo ? '<span class="iv-muted">Ninguna</span>' : pendiente();
+      default: return guion(f[k]);
+    }
+  }
+
+  function colsVisibles() {
+    return cfg.cols.map(function (k) { return COLS.filter(function (c) { return c.k === k; })[0]; }).filter(Boolean);
+  }
+
+  function fichaMeraki(f) {
+    var srv = { enlinea: ['ok', '● Funcionando normal'], lento: ['alerta', '● Responde lento'], sinrespuesta: ['error', '● Sin respuesta'] }[f.estado] || ['gris', '● Sin datos'];
+    var pct = f.licTotal ? Math.min(100, Math.round((f.licUsadas || 0) / f.licTotal * 100)) : 0;
+    var orgs = (f.orgs || []).map(function (o) {
+      return '<tr><td>' + (o.propia ? '<b>' + esc(o.nombre) + '</b>' : esc(o.nombre)) + '</td>' +
+        '<td>' + (o.propia ? '<span class="ct-tag ct-tag-propia">Propia</span>' : '<span class="ct-tag">Cliente</span>') + '</td>' +
+        '<td>' + (o.aps == null ? '<span class="iv-muted">—</span>' : num(o.aps)) + '</td>' +
+        '<td>' + (o.api ? '<span class="ct-ok-txt">API activa</span>' : '<span class="ct-warn-txt">Sin acceso por API</span>') + '</td></tr>';
+    }).join('');
+    return '<div class="iv-card ct-ficha">' +
+      '<div class="ct-f-top"><span class="ct-f-ico">☁️</span><b class="ct-f-nom">' + esc(f.nombre) + '</b>' +
+        '<button type="button" class="ct-lapiz" data-editar="' + esc(f.id) + '" title="Editar nombre">✏️</button>' +
+        '<span class="iv-muted">Cisco Meraki Dashboard · nube · actualizado ' + horaDatos() + '</span><span class="ap-esp"></span>' +
+        '<button type="button" class="iv-btn iv-btn-sec" data-recargar="1">⟳ Recargar</button>' +
+        '<button type="button" class="iv-btn iv-btn-sec" data-veraps="Meraki|">📶 Ver sus APs</button>' +
+        '<a class="iv-btn" href="' + esc(f.consola) + '" target="_blank" rel="noopener">Abrir Dashboard ↗</a></div>' +
+      '<div class="ct-f-grid">' +
+        '<div class="ct-f-caja ct-srv-' + srv[0] + '"><h4>Servicio en la nube</h4><div><b>' + srv[1] + '</b></div>' +
+          '<div>Respuesta: ' + (f.respuestaMs == null ? '—' : num(f.respuestaMs) + ' ms') + '</div>' +
+          '<div>Última consulta: ' + horaDatos() + '</div>' +
+          '<div class="iv-muted ct-chico">Verde: normal · Amarillo: lento (más de 2 s) · Rojo: sin respuesta en 15 min</div></div>' +
+        '<div class="ct-f-caja"><h4>Licencias · ' + esc(f.propia || '') + '</h4>' + (f.licTotal != null
+          ? '<div>Usadas ' + num(f.licUsadas || 0) + ' de ' + num(f.licTotal) + '</div>' +
+            '<div class="ct-barra"><span style="width:' + pct + '%;background:' + (pct >= 100 ? '#c0392b' : pct >= 85 ? '#e0a100' : '#22a85a') + '"></span></div>' +
+            '<div class="iv-muted">' + (f.licLibres != null ? num(f.licLibres) + ' libres' : '') + (f.licVence ? ' · vence ' + esc(fechaCorta(f.licVence)) : '') + '</div>'
+          : '<div class="iv-muted">Sin datos de licencias todavía (actualiza el script).</div>') + '</div>' +
+        '<div class="ct-f-caja"><h4>APs</h4><div>Total: <b>' + num(f.apsTotal || 0) + '</b></div>' +
+          '<div>Nuestros: ' + num(f.apsPropios || 0) + ' · De clientes: ' + num((f.apsTotal || 0) - (f.apsPropios || 0)) + '</div>' +
+          '<div><span class="ct-ok-txt">' + num(f.apsOn || 0) + ' en línea</span> · <span class="iv-rojo">' + num(f.apsOff || 0) + ' caídos</span></div></div>' +
+      '</div>' +
+      '<div class="ct-f-borde ct-orgs"><h4>Organizaciones</h4><table class="iv-tabla"><thead><tr><th>Organización</th><th>Tipo</th><th>APs</th><th>Acceso</th></tr></thead><tbody>' +
+        (orgs || '<tr><td colspan="4" class="iv-muted">Sin datos</td></tr>') + '</tbody></table></div>' +
+      (f.alarmas.length ? '<div class="ct-f-borde ct-alarmas-m"><h4>Avisos del servicio</h4>' +
+        f.alarmas.map(function (a) { return '<div class="ct-al-linea ct-al-' + a.tono + '">● ' + esc(a.txt) + '</div>'; }).join('') + '</div>' : '') +
+      '</div>';
+  }
+
+  function fechaCorta(v) {
+    var d = new Date(v);
+    return isNaN(d) ? v : d.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  function ficha(f) {
+    if (f && f.marca === 'Meraki') return fichaMeraki(f);
+    if (!f) return '<div class="iv-card ct-ficha-vacia">👆 Haz clic en una controladora para ver su ficha.</div>';
+    var pct = f.licTotal ? Math.min(100, Math.round((f.licUsadas || 0) / f.licTotal * 100)) : 0;
+    var lic = f.licTotal != null && f.licUsadas == null
+      ? '<div>Contratadas: ' + num(f.licTotal) + '</div><div>Usadas: ' + pendiente() + '</div>' +
+        (f.licVence ? '<div class="iv-muted">Vence ' + esc(f.licVence) + '</div>' : '')
+      : f.licTotal != null
+      ? '<div>Usadas ' + num(f.licUsadas || 0) + ' de ' + num(f.licTotal) + '</div>' +
+        '<div class="ct-barra"><span style="width:' + pct + '%;background:' + (pct >= 100 ? '#c0392b' : pct >= 85 ? '#e0a100' : '#22a85a') + '"></span></div>' +
+        '<div class="iv-muted">' + (f.licLibres != null ? num(f.licLibres) + ' libres' : '') + (f.licVence ? ' · vence ' + esc(f.licVence) : '') + '</div>'
+      : '<div class="iv-muted">Sin datos de licencias. Complétalas en controladoras.local.js.</div>';
+    return '<div class="iv-card ct-ficha">' +
+      '<div class="ct-f-top"><span class="ct-f-ico">🖥️</span><b class="ct-f-nom">' + esc(f.nombre) + '</b>' +
+        '<button type="button" class="ct-lapiz" data-editar="' + esc(f.id) + '" title="Editar nombre">✏️</button>' +
+        '<span class="iv-muted">' + esc([f.marca, f.modelo, f.tipo].filter(Boolean).join(' · ')) + ' · actualizado ' + horaDatos() + '</span>' +
+        '<span class="ap-esp"></span>' +
+        '<button type="button" class="iv-btn iv-btn-sec" data-recargar="1">⟳ Recargar</button>' +
+        (f.apsTotal ? '<button type="button" class="iv-btn iv-btn-sec" data-veraps="' + esc(f.id) + '">📶 Ver sus APs</button>' : '') +
+        (f.consola ? '<a class="iv-btn" href="' + esc(/^https?:/.test(f.consola) ? f.consola : 'https://' + f.consola) + '" target="_blank" rel="noopener">Abrir consola ↗</a>' : '') +
+      '</div>' +
+      '<div class="ct-f-grid">' +
+        '<div class="ct-f-caja"><h4>Datos de la caja</h4>' +
+          '<div>IP privada: ' + guion(f.ipPrivada) + '</div><div>IP pública: ' + guion(f.ipPublica) + '</div>' +
+          '<div>MAC: ' + guion(f.mac) + '</div><div>Serie: ' + guion(f.serie) + '</div><div>Firmware: ' + guion(f.firmware) + '</div>' +
+          '<div>Último reinicio: ' + (f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente()) + '</div></div>' +
+        '<div class="ct-f-caja"><h4>Alta disponibilidad</h4>' +
+          (f.tipo === 'Nube' ? '<div class="iv-muted">No aplica (nube)</div>'
+            : '<div>Par: ' + guion(f.haPar) + '</div><div>Principal / backup activo: ' + pendiente() + '</div><div>Balanceo / sincronización: ' + pendiente() + '</div>') + '</div>' +
+        '<div class="ct-f-caja"><h4>Licencias de AP</h4>' + lic + '</div>' +
+      '</div>' +
+      '<div class="ct-f-grid2">' +
+        '<div class="ct-f-borde"><h4>Alarmas</h4>' + (f.alarmas.length
+          ? f.alarmas.map(function (a) { return '<div class="ct-al-linea ct-al-' + a.tono + '">● ' + esc(a.txt) + '</div>'; }).join('')
+          : (f.vivo ? '<div class="iv-muted">Sin alarmas</div>' : '<div class="iv-muted">Ventiladores, fuentes, temperatura y ping: se llenan con el colector.</div>')) + '</div>' +
+        '<div class="ct-f-borde"><h4>Salud</h4>' + (f.tipo === 'Nube' ? '<div class="iv-muted">Administrada por el fabricante (nube)</div>'
+          : '<div>CPU · Memoria · Temperatura · Ping: ' + pendiente() + '</div>') +
+          (f.notas ? '<div class="ct-notas">📝 ' + esc(f.notas) + '</div>' : '') + '</div>' +
+      '</div></div>';
+  }
+
+  function horaDatos() {
+    var M = window.MERAKI_DATOS;
+    return M && M.generadoEn ? esc(String(M.generadoEn).slice(11, 16)) : '—';
+  }
+
+  function exportar(filas) {
+    var cols = colsVisibles();
+    var txt = function (k, f) {
+      if (k === 'estado') return ESTADOS[f.estado][0];
+      if (k === 'aps') return f.apsTotal == null ? '' : f.apsOn + ' / ' + f.apsTotal;
+      if (k === 'licencias') return f.licLibres != null ? f.licLibres + ' libres' : (f.licTotal != null ? f.licTotal + ' contratadas' : '');
+      if (k === 'alarmas') return f.alarmas.map(function (a) { return a.txt; }).join(' | ');
+      if (k === 'ha' || k === 'ping') return '';
+      return f[k] == null ? '' : f[k];
+    };
+    var lineas = [cols.map(function (c) { return c.t; }).join(';')].concat(filas.map(function (f) {
+      return cols.map(function (c) { return '"' + String(txt(c.k, f)).replace(/"/g, '""') + '"'; }).join(';');
+    }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'controladoras_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // Vuelve a leer los archivos de datos sin recargar la página
+  function recargarDatos(listo) {
+    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js'];
+    var n = pendientes.length;
+    pendientes.forEach(function (f) {
+      var s = document.createElement('script');
+      s.src = f + '?t=' + Date.now();
+      s.onload = s.onerror = function () { s.remove(); if (--n === 0) listo(); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ---------- Pantalla ---------- */
+  V['ctrl-panel'] = function (cont) {
+    cont.innerHTML =
+      '<div class="iv-head"><h2>🖥️ Controladoras</h2><p>Estado y gestión de las controladoras · uso interno del equipo WiFi</p></div>' +
+      '<div class="iv-card">' +
+        '<div class="ap-panel-top"><span class="ap-panel-tit">Controladoras</span><span class="iv-muted" id="ct-hora"></span><span class="ap-esp"></span>' +
+          '<input type="search" id="ct-q" class="ct-buscar" placeholder="Buscar nombre, IP, serie…">' +
+          '<button type="button" class="iv-btn iv-btn-sec ct-recargar" data-recargar="1">⟳ Recargar todo</button>' +
+          '<button type="button" class="ap-ico" id="ct-export" title="Exportar a Excel (CSV)">⬇</button>' +
+          '<button type="button" class="ap-ico" id="ct-engrane" title="Elegir columnas">⚙️</button></div>' +
+        '<div id="ct-aj"></div>' +
+        '<div class="iv-tabla-wrap"><table class="iv-tabla ct-tabla"><thead><tr id="ct-cab"></tr></thead><tbody id="ct-filas"></tbody></table></div>' +
+      '</div>' +
+      '<div id="ct-ficha"></div>' +
+      '<p class="iv-muted rp-nota">Los datos fijos (IP, MAC, serie, licencias) se completan en <code>controladoras.local.js</code>. ' +
+        'Ping, alta disponibilidad, alarmas y salud de las controladoras físicas se llenarán cuando conectemos el colector.</p>';
+
+    var $ = function (s) { return cont.querySelector(s); };
+    var ajustes = false;
+    $('#ct-q').value = S.q;
+
+    function pintar() {
+      var filas = lista();
+      var q = S.q.toLowerCase().trim();
+      var vis = q ? filas.filter(function (f) {
+        return [f.nombre, f.nombreOriginal, f.marca, f.ipPrivada, f.ipPublica, f.mac, f.serie, f.modelo].join(' ').toLowerCase().indexOf(q) !== -1;
+      }) : filas;
+      var cols = colsVisibles();
+      $('#ct-hora').textContent = '· actualizado ' + horaDatos();
+      $('#ct-cab').innerHTML = cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('');
+      $('#ct-filas').innerHTML = vis.length ? vis.map(function (f) {
+        return '<tr data-sel="' + esc(f.id) + '" class="' + (S.sel === f.id ? 'ct-sel' : '') + (f.estado === 'sinconectar' ? ' ct-apag' : '') + '">' +
+          cols.map(function (c) { return '<td>' + celda(c.k, f) + '</td>'; }).join('') + '</tr>';
+      }).join('') : '<tr><td colspan="' + cols.length + '" class="ap-vacio">Sin resultados.</td></tr>';
+      $('#ct-aj').innerHTML = ajustes ? '<div class="ap-ajustes"><div class="ap-aj-top"><b>⚙️ Columnas</b></div><div class="ap-aj-cols">' +
+        COLS.map(function (c) {
+          return '<label><input type="checkbox" value="' + c.k + '"' + (cfg.cols.indexOf(c.k) !== -1 ? ' checked' : '') + (c.k === 'nombre' ? ' disabled' : '') + '> ' + esc(c.t) + '</label>';
+        }).join('') + '</div><div class="ap-aj-bot"><button type="button" class="iv-btn iv-btn-sec" id="ct-aj-reset">Restablecer</button>' +
+        '<button type="button" class="iv-btn" id="ct-aj-ok">Aplicar</button></div></div>' : '';
+      $('#ct-engrane').classList.toggle('activo', ajustes);
+      $('#ct-ficha').innerHTML = ficha(filas.filter(function (f) { return f.id === S.sel; })[0]);
+      var inp = $('#ct-alias');
+      if (inp) { inp.focus(); inp.select(); }
+      cont._filas = vis;
+    }
+
+    $('#ct-q').addEventListener('input', function (e) { S.q = e.target.value; pintar(); });
+    $('#ct-export').addEventListener('click', function () { exportar(cont._filas || []); });
+    $('#ct-engrane').addEventListener('click', function () { ajustes = !ajustes; pintar(); });
+
+    cont.addEventListener('keydown', function (e) {
+      if (e.target.id !== 'ct-alias') return;
+      if (e.key === 'Enter') { e.preventDefault(); guardarAlias(S.editando, e.target.value); }
+      if (e.key === 'Escape') { S.editando = null; pintar(); }
+    });
+
+    function guardarAlias(id, valor) {
+      var v = String(valor || '').trim();
+      var original = id.split('|').slice(1).join('|');
+      if (!v || v === original) delete alias[id]; else alias[id] = v;
+      guardar('ctrl-alias', alias);
+      S.editando = null; pintar();
+    }
+
+    cont.addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-editar]'))) { S.editando = t.getAttribute('data-editar'); S.sel = S.editando; pintar(); return; }
+      if ((t = e.target.closest('[data-guardar]'))) { guardarAlias(t.getAttribute('data-guardar'), ($('#ct-alias') || {}).value); return; }
+      if (e.target.closest('[data-cancelar]')) { S.editando = null; pintar(); return; }
+      if (e.target.closest('#ct-alias')) return;
+      if ((t = e.target.closest('[data-recargar]'))) {
+        t.disabled = true; t.textContent = '⟳ Recargando…';
+        recargarDatos(function () { pintar(); });
+        return;
+      }
+      if ((t = e.target.closest('[data-veraps]'))) {
+        var p = t.getAttribute('data-veraps').split('|');
+        if (window.APS_IR) window.APS_IR(p[0], p.slice(1).join('|') || '');
+        return;
+      }
+      if (e.target.id === 'ct-aj-reset') { cfg = { cols: DEFECTO.slice() }; guardar('ctrl-config', cfg); ajustes = false; pintar(); return; }
+      if (e.target.id === 'ct-aj-ok') {
+        var marcadas = Array.prototype.map.call(cont.querySelectorAll('.ap-aj-cols input:checked'), function (i) { return i.value; });
+        var nuevo = cfg.cols.filter(function (k) { return marcadas.indexOf(k) !== -1; });
+        marcadas.forEach(function (k) { if (nuevo.indexOf(k) === -1) nuevo.push(k); });
+        if (nuevo.indexOf('nombre') === -1) nuevo.unshift('nombre');
+        cfg.cols = nuevo; guardar('ctrl-config', cfg); ajustes = false; pintar(); return;
+      }
+      if ((t = e.target.closest('tr[data-sel]')) && !e.target.closest('a, button, input')) {
+        S.sel = S.sel === t.getAttribute('data-sel') ? null : t.getAttribute('data-sel');
+        pintar();
+        if (S.sel) { var fi = $('#ct-ficha'); if (fi && fi.scrollIntoView) fi.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      }
+    });
+
+    cont._ctPintar = pintar;
+    pintar();
+  };
+
+  // Se refresca solo cuando llegan datos nuevos de Meraki
+  window.addEventListener('meraki-actualizado', function () {
+    var cont = document.querySelector('.sb-vista:not([hidden])');
+    if (cont && cont._ctPintar && !S.editando) cont._ctPintar();
+  });
+})();

@@ -275,7 +275,7 @@
   /* ---------- Diagnóstico rápido para L1 ---------- */
   V['rep-diagnostico'] = function (cont) {
     cont.innerHTML =
-      encabezado('Diagnóstico rápido (L1)', 'Cuando un usuario reporta "se me cae el internet": revisar su conexión con la MAC', '🩺') +
+      encabezado('Diagnóstico rápido', 'Cuando un usuario reporta "se me cae el internet": revisar su conexión con la MAC', '🩺') +
       '<div class="rp-aviso rp-aviso-idea"><div class="rp-aviso-ico">💡</div><div><strong>Idea en diseño</strong>' +
         '<p>Para los últimos días se puede consultar directo a Meraki (sin base de datos). Requiere conectar la página con un servicio seguro que guarde la API key.</p></div></div>' +
       '<div class="iv-card"><h3>Buscar usuario</h3><div class="iv-filtros"><input disabled placeholder="MAC del usuario"><select disabled><option>Últimas 24 horas</option></select>' +
@@ -295,6 +295,9 @@
       ['Infraestructura con datos de ejemplo', 'Vista general, por marca, por cliente, APs caídos, accesos y checklist'],
       ['Meraki en vivo', 'Script de solo lectura; se actualiza cada 5 min; 361 APs reales'],
       ['Meraki unificado', 'Las organizaciones reales entran en vista general, por cliente y APs caídos'],
+      ['Clientes (dispositivos conectados)', 'Misma pantalla que Puntos de Acceso con los dispositivos finales de Meraki: IP, MAC, hostname, AP, SSID, VLAN, consumo'],
+      ['Controladoras', 'Tabla de cajas con nombre editable, recargar, IPs, licencias y ficha de detalle; inventario en controladoras.local.js'],
+      ['Puntos de Acceso', 'Una sola pantalla para todas las controladoras: busca por login, MAC, IP, serial, grupo, modelo, versión o estado; árbol por grupo y exportar'],
       ['Datos reales protegidos', 'meraki-datos.local.js excluido de Git; la API key nunca va en archivos']
     ] },
     { estado: 'pruebas', titulo: 'En pruebas', items: [
@@ -313,9 +316,10 @@
       ['Ruckus SmartZone en vivo', 'Necesita el colector dentro de la red'],
       ['Huawei, Cisco 9800, TP-Link Omada, Ruckus One', 'Una por una, con el colector'],
       ['Aruba Instant On', 'Confirmar si existe API pública'],
-      ['Meraki: usuarios conectados y motivo de alertas', 'Hoy se muestra "—" y "Con alertas" sin detalle'],
+      ['Meraki: clientes por AP, señal, canal y motivo de alertas', 'Columnas marcadas como pendientes en el script'],
       ['Ocultar organizaciones sin APs', 'Ej. Adelca-servicio-gestionado'],
       ['Reiniciar AP desde la página', 'Primera función de gestión: con confirmación, permisos y registro. Aprobar con jefatura.'],
+      ['Controladoras en vivo (colector)', 'Ping, principal/backup, balanceo, alarmas de ventiladores y fuentes, CPU, memoria, último reinicio'],
       ['Diagnóstico rápido para L1', 'Buscar por MAC y ver desconexiones, señal y motivo'],
       ['Alertas de APs caídos', 'Por Telegram: coordinar con Ricardo (es su módulo)'],
       ['Exportar a Excel o PDF', 'Desde las tablas'],
