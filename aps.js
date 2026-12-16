@@ -164,8 +164,8 @@
 
   /* Los datos se calculan una sola vez y se reutilizan hasta que llegue un archivo nuevo
      (con miles de APs y usuarios, recalcular en cada clic ponía lenta la página). */
-  var FUENTES_AP = ['MERAKI_DATOS', 'MERAKI_CLIENTES', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'R1_CLIENTES', 'MERAKI_SWITCHES'];
-  var FUENTES_CL = ['MERAKI_CLIENTES', 'SZ_CLIENTES', 'SZ_DATOS', 'HW_CLIENTES', 'HW_DATOS', 'CISCO_CLIENTES', 'CISCO_DATOS', 'R1_CLIENTES', 'R1_DATOS'];
+  var FUENTES_AP = ['MERAKI_DATOS', 'MERAKI_CLIENTES', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'R1_CLIENTES', 'GWN_DATOS', 'GWN_CLIENTES', 'MERAKI_SWITCHES'];
+  var FUENTES_CL = ['MERAKI_CLIENTES', 'SZ_CLIENTES', 'SZ_DATOS', 'HW_CLIENTES', 'HW_DATOS', 'CISCO_CLIENTES', 'CISCO_DATOS', 'R1_CLIENTES', 'R1_DATOS', 'GWN_CLIENTES', 'GWN_DATOS'];
   function memo(fuentes, calcular) {
     var antes = null, valor = null;
     return function () {
@@ -187,7 +187,7 @@
     return m;
   });
   // La serie interna (hw:…, rk:…, sw:…) es solo una clave: no se muestra
-  function serieVisible(v) { return v && !/^(hw|rk|sw):/.test(String(v)) ? v : ''; }
+  function serieVisible(v) { return v && !/^(hw|rk|sw|gw|cs|r1):/.test(String(v)) ? v : ''; }
 
   function calcularAps() {
     var lista = [];
@@ -220,6 +220,22 @@
             clientes: a.clientes == null ? null : Number(a.clientes), etiquetas: '', uptimeSeg: a.uptimeSeg,
             ultimo: fechaLocal(H.generadoEn), ultimoOrden: H.generadoEn || ''
           });
+        });
+      });
+    }
+    var GW = window.GWN_DATOS;
+    if (GW && GW.aps) {
+      var gwPorAp = {};
+      ((window.GWN_CLIENTES && window.GWN_CLIENTES.clientes) || []).forEach(function (c) { var k = soloHex(c.apMac); if (k) gwPorAp[k] = (gwPorAp[k] || 0) + 1; });
+      GW.aps.forEach(function (a) {
+        var p = partesNombre(a.nombre || '');
+        lista.push({
+          marca: 'Grandstream', controladora: GW.controladora || 'GDMS Networking', grupo: a.red || 'Sin red', vivo: true,
+          _r: [['red', a.red || 'Sin red']], nombre: a.nombre || a.mac, ubic: p.ubic || a.notas || '', mac: a.mac || '', ip: a.ip || '',
+          gps: a.gps || null, gwn: a,
+          modelo: a.modelo || '', version: a.version || '', serial: a.serie || 'gw:' + soloHex(a.mac), estado: a.estado, motivo: '',
+          clientes: a.clientes != null ? Number(a.clientes) : (gwPorAp[soloHex(a.mac)] || null), etiquetas: '', uptimeSeg: a.uptimeSeg,
+          ultimo: fechaLocal(GW.generadoEn), ultimoOrden: GW.generadoEn || ''
         });
       });
     }
@@ -280,6 +296,22 @@
 
   function calcularClientes() {
     var lista = [];
+    var GWC = window.GWN_CLIENTES, GWD = window.GWN_DATOS;
+    if (GWC && GWC.clientes) {
+      var apGw = {};
+      ((GWD && GWD.aps) || []).forEach(function (a) { apGw[soloHex(a.mac)] = a; });
+      GWC.clientes.forEach(function (c) {
+        var suAp = apGw[soloHex(c.apMac)] || {};
+        lista.push(conRuta({
+          marca: 'Grandstream', controladora: (GWD && GWD.controladora) || 'GDMS Networking', grupo: c.red || 'Sin red', vivo: true,
+          nombre: c.nombre || '', mac: c.mac || '', ip: c.ip || '', usuario: '', so: c.so || '', fabricante: '',
+          ap: suAp.nombre || c.ap || '', apSerial: suAp.serie || (suAp.mac ? 'gw:' + soloHex(suAp.mac) : ''), apMac: c.apMac || '',
+          ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: null,
+          estado: 'online', senal: c.senal == null ? '' : c.senal + ' dBm', canal: '',
+          desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: '', ultimoOrden: ''
+        }, [['red', c.red || 'Sin red']]));
+      });
+    }
     var R1C = window.R1_CLIENTES, R1D = window.R1_DATOS;
     if (R1C && R1C.clientes) {
       var apR1 = {};
@@ -412,7 +444,7 @@
       titulo: '🏢 Clientes', unidad: 'dispositivos', clave: 'clientes-config',
       datos: datosClientes, globos: false,
       tipoFila: 'cli',
-      generado: function () { return (window.MERAKI_CLIENTES && window.MERAKI_CLIENTES.generadoEn) || (window.SZ_CLIENTES && window.SZ_CLIENTES.generadoEn) || (window.HW_CLIENTES && window.HW_CLIENTES.generadoEn) || (window.CISCO_CLIENTES && window.CISCO_CLIENTES.generadoEn) || (window.R1_CLIENTES && window.R1_CLIENTES.generadoEn); },
+      generado: function () { return (window.MERAKI_CLIENTES && window.MERAKI_CLIENTES.generadoEn) || (window.SZ_CLIENTES && window.SZ_CLIENTES.generadoEn) || (window.HW_CLIENTES && window.HW_CLIENTES.generadoEn) || (window.CISCO_CLIENTES && window.CISCO_CLIENTES.generadoEn) || (window.R1_CLIENTES && window.R1_CLIENTES.generadoEn) || (window.GWN_CLIENTES && window.GWN_CLIENTES.generadoEn); },
       sinDatos: 'Todavía no hay datos de dispositivos. Actualiza el script de Meraki (trae los dispositivos cada 15 min).',
       placeholder: 'Escribe IP, MAC, hostname, AP, SSID, VLAN…',
       estados: {
@@ -958,7 +990,8 @@
   function recargarArchivos(listo) {
     var archivos = ['meraki-datos.local.js', 'meraki-clientes.local.js', 'meraki-radios.local.js', 'meraki-switches.local.js',
       'sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
-      'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js'];
+      'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js',
+      'gwn-datos.local.js', 'gwn-clientes.local.js'];
     var n = archivos.length;
     archivos.forEach(function (f) {
       var s = document.createElement('script');
@@ -1409,7 +1442,7 @@
     var p = partesNombre(ap.nombre);
     var fa = fallasAp(ap, I.cls);
     cont._detUsuarios = I.cls; cont._detNombre = ap.nombre;
-    var gen = ((ap.r1 ? window.R1_DATOS : ap.marca === 'Ruckus' ? window.SZ_DATOS : ap.marca === 'Huawei' ? window.HW_DATOS : ap.marca === 'Cisco' && !ap.porSwitch ? window.CISCO_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
+    var gen = ((ap.r1 ? window.R1_DATOS : ap.marca === 'Grandstream' ? window.GWN_DATOS : ap.marca === 'Ruckus' ? window.SZ_DATOS : ap.marca === 'Huawei' ? window.HW_DATOS : ap.marca === 'Cisco' && !ap.porSwitch ? window.CISCO_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
 
     var tabs = [['general', 'General'], ['usuarios', 'Usuarios (' + num(I.conectados.length) + ')'], ['radios', 'Radios y RF'],
       ['switch', 'Switch y errores'], ['eventos', 'Eventos']];
@@ -1435,6 +1468,9 @@
         (ap.marca === 'Ruckus' ? fila('Encendido hace', rf.uptimeSeg != null ? duracion(rf.uptimeSeg) : '') + fila('Configuración', esc(rf.configuracion || '')) +
           fila('PoE', esc(rf.poe || '')) + fila('VLAN de gestión', rf.vlanGestion == null ? '' : esc(rf.vlanGestion)) : '') +
         (ap.marca === 'Huawei' ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('ID en la AC', esc(ap.hwId)) : '') +
+        (ap.gwn ? fila('Encendido hace', ap.gwn.uptimeSeg != null ? duracion(ap.gwn.uptimeSeg) : '') + fila('IP pública', esc(ap.gwn.ipPublica || '')) +
+          fila('Canales', esc([ap.gwn.canal24 ? '2.4 GHz: ' + ap.gwn.canal24 : '', ap.gwn.canal5 ? '5 GHz: ' + ap.gwn.canal5 : ''].filter(Boolean).join(' · '))) +
+          fila('Consumo (GDMS)', esc(tamano(ap.gwn.kb) || '')) : '') +
         (ap.cisco ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('Modo', esc(ap.cisco.modo || '')) +
           fila('Último reinicio por', esc(ap.cisco.motivoReinicio || '')) : '') +
         fila('Usuarios conectados', num(I.conectados.length)) + fila('Vistos última hora', num(I.cls.length)) +
@@ -1709,6 +1745,9 @@
     if (Z) out.push({ marca: 'Ruckus', nombre: 'Ruckus ' + (Z.controladora || 'SZ 2'), ctrl: Z.controladora || 'SZ 2',
       st: estadoFuente(Z.generadoEn, null, Z.servicio && Z.servicio.respuestaMs), extra: Z.nodos ? Z.nodos.length + ' nodos' : '' });
     if (R1) out.push({ marca: 'Ruckus', nombre: 'Ruckus One', ctrl: 'Ruckus One', st: estadoFuente(R1.generadoEn, R1.error, R1.respuestaMs) });
+    var GW = window.GWN_DATOS;
+    if (GW) out.push({ marca: 'Grandstream', nombre: 'Grandstream GDMS', ctrl: GW.controladora || 'GDMS Networking',
+      st: estadoFuente(GW.generadoEn, GW.error, GW.respuestaMs), extra: GW.redes ? GW.redes + ' redes' : '' });
     [['Huawei', window.HW_DATOS], ['Cisco', window.CISCO_DATOS]].forEach(function (x) {
       ((x[1] && x[1].controladoras) || []).forEach(function (c) {
         out.push({ marca: x[0], nombre: x[0] + ' ' + c.nombre, ctrl: c.nombre, st: estadoFuente(x[1].generadoEn, c.error, c.respuestaMs) });
@@ -1763,7 +1802,7 @@
     ESTRUCTURA.forEach(function (e) {
       (e[1].length ? e[1] : [e[0]]).forEach(function (c) { if (!nombresVivos[e[0] + '|' + c]) sinConectar++; });
     });
-    var gens = ['MERAKI_DATOS', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS'].map(function (f) { return (window[f] || {}).generadoEn; })
+    var gens = ['MERAKI_DATOS', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'GWN_DATOS'].map(function (f) { return (window[f] || {}).generadoEn; })
       .filter(Boolean).sort();
     var ultima = gens.length ? String(gens[gens.length - 1]).slice(11, 16) : '—';
     var top = Object.keys(grupos).map(function (k) { return grupos[k]; }).filter(function (g) { return g.off > 0; })
@@ -1846,19 +1885,20 @@
   // SmartZone: se revisan sus archivos cada minuto
   var genSz = (window.SZ_DATOS || {}).generadoEn, genSzCl = (window.SZ_CLIENTES || {}).generadoEn;
   var genHw = (window.HW_DATOS || {}).generadoEn, genHwCl = (window.HW_CLIENTES || {}).generadoEn;
-  var genCs = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn,
-    genCsCl = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn;
+  var genCs = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn,
+    genCsCl = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn;
   setInterval(function () {
     ['sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
-      'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js'].forEach(function (f) {
+      'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js',
+      'gwn-datos.local.js', 'gwn-clientes.local.js'].forEach(function (f) {
       var s = document.createElement('script');
       s.src = f + '?t=' + Date.now();
       s.onload = function () {
         s.remove();
         var g1 = (window.SZ_DATOS || {}).generadoEn, g2 = (window.SZ_CLIENTES || {}).generadoEn;
         var h1 = (window.HW_DATOS || {}).generadoEn, h2 = (window.HW_CLIENTES || {}).generadoEn;
-        var c1 = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn,
-          c2 = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn;
+        var c1 = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn,
+          c2 = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn;
         if (c1 !== genCs) { genCs = c1; genSz = null; }
         if (c2 !== genCsCl) { genCsCl = c2; genSzCl = null; }
         if (g1 !== genSz || h1 !== genHw) { genSz = g1; genHw = h1; refrescarSiAbierta('aps-buscar'); try { window.dispatchEvent(new Event('meraki-actualizado')); } catch (e) {} }

@@ -7,6 +7,11 @@
    - Los nombres editados se guardan en este navegador.
 */
 (function () {
+  function gwnComoFuente() {
+    var G = window.GWN_DATOS;
+    return { generadoEn: G.generadoEn, controladoras: [{ nombre: G.controladora || 'GDMS Networking', ip: 'nube', error: G.error, respuestaMs: G.respuestaMs, aps: G.aps }] };
+  }
+
   var V = (window.SB_VISTAS = window.SB_VISTAS || {});
 
   var COLS = [
@@ -84,7 +89,8 @@
       }
       var R1 = window.R1_DATOS;
       var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS
-        : marca === 'Ruckus' && nombre === 'Ruckus One' && R1 ? { generadoEn: R1.generadoEn, controladoras: [{ nombre: 'Ruckus One', ip: 'nube', error: R1.error, respuestaMs: R1.respuestaMs, aps: R1.aps }] } : null;
+        : marca === 'Ruckus' && nombre === 'Ruckus One' && R1 ? { generadoEn: R1.generadoEn, controladoras: [{ nombre: 'Ruckus One', ip: 'nube', error: R1.error, respuestaMs: R1.respuestaMs, aps: R1.aps }] }
+        : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : null;
       var HC = FUENTE && (FUENTE.controladoras || []).filter(function (c) { return c.nombre === nombre; })[0];
       if (HC) {
         var edadH = (Date.now() - new Date(String(FUENTE.generadoEn).replace(' ', 'T'))) / 60000;
@@ -155,7 +161,7 @@
       var marca = e[0], nombres = e[1].slice();
       if (marca === 'Meraki') { agregar('Meraki', 'Meraki'); return; }
       // Controladoras Huawei leídas por SSH que no estén en la lista fija (por su nombre en huawei.local.json)
-      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : null;
+      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : null;
       if (FU) (FU.controladoras || []).forEach(function (c) {
         if (nombres.indexOf(c.nombre) === -1) nombres.push(c.nombre);
       });
@@ -337,7 +343,7 @@
 
   // Vuelve a leer los archivos de datos sin recargar la página
   function recargarDatos(listo) {
-    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js', 'r1-datos.local.js'];
+    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js', 'r1-datos.local.js', 'gwn-datos.local.js'];
     var n = pendientes.length;
     pendientes.forEach(function (f) {
       var s = document.createElement('script');
