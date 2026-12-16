@@ -229,10 +229,10 @@
 
   /* ---------- Meraki en vivo (datos de meraki_estado.py) ---------- */
   var ESTADO_MK = {
-    online: { txt: 'Funcionando', tono: 'ok' },
-    alerting: { txt: 'Con aviso', tono: 'alerta' },
-    offline: { txt: 'Sin conexión', tono: 'error' },
-    dormant: { txt: 'Sin uso', tono: 'gris' }
+    online: { txt: 'En línea', tono: 'ok' },
+    alerting: { txt: 'En línea', tono: 'alerta' },
+    offline: { txt: 'Caído', tono: 'error' },
+    dormant: { txt: 'Caído', tono: 'error' }
   };
   function badgeMk(e) {
     var x = ESTADO_MK[e] || { txt: e || '—', tono: 'gris' };
@@ -306,14 +306,14 @@
       (edad.viejo ? '<p class="iv-viejo">⚠️ Los datos tienen más de 15 minutos. Revisa que el script esté corriendo con <code>--cada</code>.</p>' : '') +
       '<p><a class="iv-btn" href="https://dashboard.meraki.com" target="_blank" rel="noopener">Abrir Dashboard de Meraki ↗</a></p>' +
       '<div class="iv-kpis">' +
-        kpi('Equipos (APs)', num(aps.length), num(dorm) + ' sin uso') +
-        kpi('Funcionando', num(online), 'Sin novedades', 'ok') +
-        kpi('Con aviso', num(alert), 'Conectados, pero revisar', alert ? 'alerta' : 'ok') +
-        kpi('Sin conexión', num(off), 'Caídos: atender primero', off ? 'alerta' : 'ok') +
+        kpi('Equipos (APs)', num(aps.length), 'En todas las redes') +
+        kpi('En línea', num(online), 'Sin alarmas', 'ok') +
+        kpi('En línea con alarma', num(alert), 'Funcionan, pero revisar', alert ? 'alerta' : 'ok') +
+        kpi('Caídos', num(off + dorm), 'Atender primero', off + dorm ? 'alerta' : 'ok') +
         kpi('Disponibilidad', disp + ' %', 'Sin contar inactivos', off ? 'alerta' : 'ok') +
       '</div>' +
       '<div class="iv-card"><h3>Redes (sitios)</h3><div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr>' +
-        '<th>Organización</th><th>Red (sitio)</th><th>Equipos</th><th>Sin conexión</th><th>Con aviso</th></tr></thead><tbody>' +
+        '<th>Organización</th><th>Red (sitio)</th><th>Equipos</th><th>Caídos</th><th>Con alarma</th></tr></thead><tbody>' +
         listaRedes.map(function (r) {
           return '<tr><td>' + esc(r.org) + '</td><td><strong>' + esc(r.red) + '</strong></td><td>' + num(r.total) + '</td>' +
             '<td>' + (r.off ? '<span class="iv-rojo">' + num(r.off) + '</span>' : '0') + '</td>' +

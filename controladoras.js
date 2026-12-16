@@ -57,6 +57,44 @@
         apsOff: susAps.filter(function (a) { return a.estado === 'offline'; }).length,
         vivo: false, estado: 'sinconectar', alarmas: []
       };
+      var Z = window.SZ_DATOS;
+      if (Z && marca === 'Ruckus' && nombre === (Z.controladora || 'SZ 2')) {
+        var edadZ = (Date.now() - new Date(String(Z.generadoEn).replace(' ', 'T'))) / 60000;
+        f.vivo = true;
+        f.respuestaMs = Z.servicio ? Z.servicio.respuestaMs : null;
+        f.estado = edadZ > 15 ? 'sinrespuesta' : (f.respuestaMs > 15000 ? 'lento' : 'enlinea');
+        if (f.estado === 'sinrespuesta') f.alarmas.push({ tono: 'error', txt: 'Sin datos de la SZ hace ' + Math.round(edadZ) + ' min' });
+        var n0 = (Z.nodos || [])[0];
+        if (n0) {
+          f.modelo = f.modelo || n0.modelo || ''; f.serie = f.serie || n0.serie || ''; f.firmware = f.firmware || n0.version || '';
+          f.ipPrivada = f.ipPrivada || n0.ip || ''; f.mac = f.mac || n0.mac || '';
+        }
+        f.nodos = Z.nodos || [];
+        f.cluster = Z.cluster || null;
+        var licAp = (Z.licencias || []).filter(function (l) { return /ap/i.test(String(l.tipo || '')); })[0];
+        if (licAp && licAp.total != null) {
+          f.licTotal = Number(licAp.total);
+          f.licUsadas = licAp.usadas != null ? Number(licAp.usadas) : f.apsTotal;
+          f.licLibres = f.licTotal - (f.licUsadas || 0);
+          if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
+          else if (f.licTotal && f.licLibres / f.licTotal < 0.05) f.alarmas.push({ tono: 'alerta', txt: 'Quedan pocas licencias (' + f.licLibres + ')' });
+        }
+        var cs = f.cluster && (f.cluster.clusterState || f.cluster.state);
+        if (cs && !/service|normal|ok/i.test(cs)) f.alarmas.push({ tono: 'error', txt: 'Cluster: ' + cs });
+      }
+      var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : null;
+      var HC = FUENTE && (FUENTE.controladoras || []).filter(function (c) { return c.nombre === nombre; })[0];
+      if (HC) {
+        var edadH = (Date.now() - new Date(String(FUENTE.generadoEn).replace(' ', 'T'))) / 60000;
+        f.vivo = true;
+        f.respuestaMs = HC.respuestaMs;
+        f.ipPrivada = f.ipPrivada || HC.ip || '';
+        f.estado = HC.error && !(HC.aps || []).length ? 'sinrespuesta' : edadH > 15 ? 'sinrespuesta' : (f.respuestaMs > 15000 ? 'lento' : 'enlinea');
+        if (HC.error) f.alarmas.push({ tono: 'error', txt: HC.error });
+        else if (edadH > 15) f.alarmas.push({ tono: 'error', txt: 'Sin datos de la controladora hace ' + Math.round(edadH) + ' min' });
+        var poe = (HC.aps || []).filter(function (a) { return a.motivo === 'Energía PoE insuficiente'; }).length;
+        if (poe) f.alarmas.push({ tono: 'alerta', txt: poe + ' APs con PoE insuficiente' });
+      }
       if (marca === 'Meraki') {
         // Meraki es UNA controladora en la nube; sus organizaciones van dentro de la ficha
         var propia = window.MERAKI_ORG_PROPIA || 'RADIOENLACE';
@@ -99,7 +137,7 @@
       if (f.licTotal != null && f.marca === 'Meraki' && f.licUsadas != null) {
         f.licLibres = f.licTotal - f.licUsadas;
         if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
-      } else if (f.licTotal != null && f.apsTotal != null) {
+      } else if (f.licTotal != null && f.apsTotal != null && f.licLibres == null) {
         f.licUsadas = f.apsTotal;
         f.licLibres = f.licTotal - f.apsTotal;
         if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
@@ -114,6 +152,11 @@
     (window.AP_ESTRUCTURA || []).forEach(function (e) {
       var marca = e[0], nombres = e[1].slice();
       if (marca === 'Meraki') { agregar('Meraki', 'Meraki'); return; }
+      // Controladoras Huawei leídas por SSH que no estén en la lista fija (por su nombre en huawei.local.json)
+      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : null;
+      if (FU) (FU.controladoras || []).forEach(function (c) {
+        if (nombres.indexOf(c.nombre) === -1) nombres.push(c.nombre);
+      });
       nombres.forEach(function (n) { agregar(marca, n); });
     });
     return filas;
@@ -143,7 +186,9 @@
           (f.vivo ? ' <span class="iv-vivo">● en vivo</span>' : '') +
           '<button type="button" class="ct-lapiz" data-editar="' + esc(f.id) + '" title="Editar nombre">✏️</button></span>';
       case 'estado': return estadoHtml(f);
-      case 'ha': return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
+      case 'ha':
+        if (f.cluster) return esc(textoCluster(f));
+        return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
       case 'ping':
         if (f.respuestaMs != null) return '<span title="Tiempo de respuesta de la nube">' + num(f.respuestaMs) + ' ms</span>';
         return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
@@ -232,10 +277,14 @@
         '<div class="ct-f-caja"><h4>Datos de la caja</h4>' +
           '<div>IP privada: ' + guion(f.ipPrivada) + '</div><div>IP pública: ' + guion(f.ipPublica) + '</div>' +
           '<div>MAC: ' + guion(f.mac) + '</div><div>Serie: ' + guion(f.serie) + '</div><div>Firmware: ' + guion(f.firmware) + '</div>' +
-          '<div>Último reinicio: ' + (f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente()) + '</div></div>' +
+          '<div>Último reinicio: ' + (f.nodos && f.nodos[0] && f.nodos[0].uptimeSeg != null ? esc(haceTiempo(f.nodos[0].uptimeSeg)) : (f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente())) + '</div></div>' +
         '<div class="ct-f-caja"><h4>Alta disponibilidad</h4>' +
           (f.tipo === 'Nube' ? '<div class="iv-muted">No aplica (nube)</div>'
-            : '<div>Par: ' + guion(f.haPar) + '</div><div>Principal / backup activo: ' + pendiente() + '</div><div>Balanceo / sincronización: ' + pendiente() + '</div>') + '</div>' +
+            : f.cluster
+              ? '<div>Estado del cluster: <b>' + esc(textoCluster(f)) + '</b></div><div>Nodos: ' + (f.nodos || []).map(function (n) {
+                  return esc(n.nombre || '—') + (n.ip ? ' (' + esc(n.ip) + ')' : '');
+                }).join(', ') + '</div>' + (f.haPar ? '<div>Par: ' + guion(f.haPar) + '</div>' : '')
+              : '<div>Par: ' + guion(f.haPar) + '</div><div>Principal / backup activo: ' + pendiente() + '</div><div>Balanceo / sincronización: ' + pendiente() + '</div>') + '</div>' +
         '<div class="ct-f-caja"><h4>Licencias de AP</h4>' + lic + '</div>' +
       '</div>' +
       '<div class="ct-f-grid2">' +
@@ -243,9 +292,20 @@
           ? f.alarmas.map(function (a) { return '<div class="ct-al-linea ct-al-' + a.tono + '">● ' + esc(a.txt) + '</div>'; }).join('')
           : (f.vivo ? '<div class="iv-muted">Sin alarmas</div>' : '<div class="iv-muted">Ventiladores, fuentes, temperatura y ping: se llenan con el colector.</div>')) + '</div>' +
         '<div class="ct-f-borde"><h4>Salud</h4>' + (f.tipo === 'Nube' ? '<div class="iv-muted">Administrada por el fabricante (nube)</div>'
+          : f.respuestaMs != null ? '<div>Respuesta de la API: ' + num(f.respuestaMs) + ' ms</div><div>CPU · Memoria · Temperatura: ' + pendiente() + '</div>'
           : '<div>CPU · Memoria · Temperatura · Ping: ' + pendiente() + '</div>') +
           (f.notas ? '<div class="ct-notas">📝 ' + esc(f.notas) + '</div>' : '') + '</div>' +
       '</div></div>';
+  }
+
+  function textoCluster(f) {
+    var cs = f.cluster && (f.cluster.clusterState || f.cluster.state) || '';
+    if (/in_service|service/i.test(cs)) return 'En servicio';
+    return cs || '—';
+  }
+  function haceTiempo(seg) {
+    var d = Math.floor(seg / 86400), h = Math.floor((seg % 86400) / 3600);
+    return 'hace ' + (d ? d + ' día' + (d === 1 ? '' : 's') + ' ' : '') + h + ' h';
   }
 
   function horaDatos() {
@@ -275,7 +335,7 @@
 
   // Vuelve a leer los archivos de datos sin recargar la página
   function recargarDatos(listo) {
-    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js'];
+    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js'];
     var n = pendientes.length;
     pendientes.forEach(function (f) {
       var s = document.createElement('script');

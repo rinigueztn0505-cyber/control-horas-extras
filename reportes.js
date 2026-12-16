@@ -296,6 +296,8 @@
       ['Meraki en vivo', 'Script de solo lectura; se actualiza cada 5 min; 361 APs reales'],
       ['Meraki unificado', 'Las organizaciones reales entran en vista general, por cliente y APs caídos'],
       ['Clientes (dispositivos conectados)', 'Misma pantalla que Puntos de Acceso con los dispositivos finales de Meraki: IP, MAC, hostname, AP, SSID, VLAN, consumo'],
+      ['Ficha del AP', 'Clic en un AP: datos, radios, SSID con VLAN, usuarios y conexión al switch (puerto, PoE, VLAN, errores)'],
+      ['APs detectados por switch', 'APs de otras marcas (ej. Cisco 107) vistos por CDP/LLDP en los switches Meraki'],
       ['Controladoras', 'Tabla de cajas con nombre editable, recargar, IPs, licencias y ficha de detalle; inventario en controladoras.local.js'],
       ['Puntos de Acceso', 'Una sola pantalla para todas las controladoras: busca por login, MAC, IP, serial, grupo, modelo, versión o estado; árbol por grupo y exportar'],
       ['Datos reales protegidos', 'meraki-datos.local.js excluido de Git; la API key nunca va en archivos']

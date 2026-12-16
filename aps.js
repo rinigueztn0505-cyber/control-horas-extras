@@ -64,9 +64,23 @@
         (p.ubic ? '<br><small class="iv-muted">📍 ' + esc(p.ubic) + '</small>' : '<br><small class="ap-sinubic">Sin ubicación</small>')
       : '<strong>' + esc(nombre || '—') + '</strong>';
   }
-  function badge(def, e) {
+  function badge(def, e, motivo) {
     var x = def.estados[e] || { txt: e || '—', tono: 'gris' };
-    return '<span class="iv-badge iv-' + x.tono + '">' + esc(x.txt) + '</span>';
+    return '<span class="iv-badge iv-' + x.tono + '"' + (e === 'alerting' ? ' title="' + esc(motivo || 'La controladora reporta una alarma') + '"' : '') + '>' + esc(x.txt) + '</span>' +
+      (e === 'alerting' && motivo ? '<small class="ap-motivo">ⓘ ' + esc(motivo) + '</small>' : '');
+  }
+  // Motivo de la alarma (cuando la controladora lo dice)
+  var MOTIVOS = { Airtime: 'Airtime alto', Latency: 'Latencia alta', Noise: 'Ruido alto', Retry: 'Reintentos altos',
+    ConnectionFailure: 'Fallas de conexión', Capacity: 'Capacidad baja', OverallHealthStatus: 'Salud del AP', Client: 'Muchos usuarios' };
+  function motivoRuckus(rf) {
+    var vistos = {}, out = [];
+    ((rf && rf.alertas) || []).forEach(function (k) {
+      var banda = /24G/i.test(k) ? ' 2.4 GHz' : /5(0)?G/i.test(k) ? ' 5 GHz' : /6G/i.test(k) ? ' 6 GHz' : '';
+      var base = Object.keys(MOTIVOS).filter(function (m) { return k.indexOf(m) === 0; })[0];
+      var t = base ? MOTIVOS[base] + banda : k;
+      if (!vistos[t]) { vistos[t] = 1; out.push(t); }
+    });
+    return out.join(' · ');
   }
 
   /* ---------- Fuentes de datos ---------- */
@@ -148,7 +162,34 @@
   }
   function domRuckus(x) { return Array.isArray(x.dominioRuta) ? x.dominioRuta : x.dominio; }
 
-  function datosAps() {
+  /* Los datos se calculan una sola vez y se reutilizan hasta que llegue un archivo nuevo
+     (con miles de APs y usuarios, recalcular en cada clic ponía lenta la página). */
+  var FUENTES_AP = ['MERAKI_DATOS', 'MERAKI_CLIENTES', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'MERAKI_SWITCHES'];
+  var FUENTES_CL = ['MERAKI_CLIENTES', 'SZ_CLIENTES', 'SZ_DATOS', 'HW_CLIENTES', 'HW_DATOS', 'CISCO_CLIENTES', 'CISCO_DATOS'];
+  function memo(fuentes, calcular) {
+    var antes = null, valor = null;
+    return function () {
+      var ahora = fuentes.map(function (f) { return window[f]; });
+      if (!antes || ahora.some(function (x, i) { return x !== antes[i]; })) { valor = calcular(); antes = ahora; }
+      return valor;
+    };
+  }
+  var datosAps = memo(FUENTES_AP, calcularAps);
+  var datosClientes = memo(FUENTES_CL, calcularClientes);
+  // Usuarios agrupados por AP (para abrir el detalle sin recorrer los 20.000 cada vez)
+  var clientesPorAp = memo(FUENTES_CL, function () {
+    var m = {};
+    datosClientes().forEach(function (c) {
+      if (c.apSerial) (m['s:' + c.apSerial] = m['s:' + c.apSerial] || []).push(c);
+      var mac = soloHex(c.apMac);
+      if (mac.length === 12) (m['m:' + mac] = m['m:' + mac] || []).push(c);
+    });
+    return m;
+  });
+  // La serie interna (hw:…, rk:…, sw:…) es solo una clave: no se muestra
+  function serieVisible(v) { return v && !/^(hw|rk|sw):/.test(String(v)) ? v : ''; }
+
+  function calcularAps() {
     var lista = [];
     var M = window.MERAKI_DATOS;
     var usuarios = usuariosPorAp();
@@ -162,6 +203,36 @@
             version: a.version || '', serial: a.serial || '', estado: a.estado,
             clientes: usuarios ? (usuarios[a.serial] || 0) : null, etiquetas: (a.etiquetas || []).join(', '),
             ultimo: fechaLocal(a.ultimoReporte), ultimoOrden: a.ultimoReporte || ''
+          });
+        });
+      });
+    }
+    var H = window.HW_DATOS;
+    if (H && H.controladoras) {
+      H.controladoras.forEach(function (c) {
+        (c.aps || []).forEach(function (a) {
+          var p = partesNombre(a.nombre);
+          lista.push({
+            marca: 'Huawei', controladora: c.nombre, grupo: a.grupo || 'Sin grupo', vivo: true, _r: [['AG', a.grupo || 'Sin grupo']],
+            nombre: a.nombre, ubic: p.ubic, mac: a.mac || '', ip: a.ip || '', modelo: a.modelo || '',
+            version: a.version ? a.version + (a.parche ? ' · ' + a.parche : '') : '',
+            serial: a.serie || 'hw:' + c.nombre + ':' + soloHex(a.mac), hwId: a.id, estado: a.estado, motivo: a.motivo || '',
+            clientes: a.clientes == null ? null : Number(a.clientes), etiquetas: '', uptimeSeg: a.uptimeSeg,
+            ultimo: fechaLocal(H.generadoEn), ultimoOrden: H.generadoEn || ''
+          });
+        });
+      });
+    }
+    var CD = window.CISCO_DATOS;
+    if (CD && CD.controladoras) {
+      CD.controladoras.forEach(function (c) {
+        (c.aps || []).forEach(function (a) {
+          lista.push({
+            marca: 'Cisco', controladora: c.nombre, grupo: a.grupo || 'Sin site tag', vivo: true, _r: [['ST', a.grupo || 'Sin site tag']],
+            nombre: a.nombre, ubic: a.ubicacion || '', mac: a.mac || '', ip: a.ip || '', modelo: a.modelo || '', version: a.version || '',
+            serial: a.serie || 'cs:' + c.nombre + ':' + soloHex(a.macRadio || a.mac), estado: a.estado, motivo: a.motivo || '',
+            clientes: null, etiquetas: '', uptimeSeg: a.uptimeSeg, cisco: a,
+            ultimo: fechaLocal(a.visto || CD.generadoEn), ultimoOrden: a.visto || CD.generadoEn || ''
           });
         });
       });
@@ -183,14 +254,52 @@
     }
     lista = lista.concat(apsDetectadosPorSwitch(lista));
     lista.forEach(function (a) {
+      if (a.estado === 'dormant') a.estado = 'offline';          // "sin uso" de Meraki también cuenta como caído
+      if (a.marca === 'Ruckus' && a.rf && a.estado === 'alerting') a.motivo = motivoRuckus(a.rf);
       if (a.marca === 'Ruckus' && !a.porSwitch) rutaRuckus(a, domRuckus(a), a.zona, a.grupoAp);
       else conRuta(a, a._r || [['red', a.grupo]]);
     });
     return lista;
   }
 
-  function datosClientes() {
+  function calcularClientes() {
     var lista = [];
+    var CC = window.CISCO_CLIENTES, CDd = window.CISCO_DATOS;
+    if (CC && CC.clientes) {
+      var apCs = {};
+      ((CDd && CDd.controladoras) || []).forEach(function (c) {
+        (c.aps || []).forEach(function (a) { apCs[c.nombre + '|' + a.nombre] = { serial: a.serie || 'cs:' + c.nombre + ':' + soloHex(a.macRadio || a.mac), grupo: a.grupo, mac: a.mac }; });
+      });
+      CC.clientes.forEach(function (c) {
+        var suAp = apCs[c.controladora + '|' + c.ap] || {};
+        lista.push(conRuta({
+          marca: 'Cisco', controladora: c.controladora, grupo: suAp.grupo || 'Sin site tag', vivo: true,
+          nombre: '', mac: c.mac || '', ip: c.ip || '', usuario: c.usuario || '', so: '', fabricante: '',
+          ap: c.ap || '', apSerial: suAp.serial || '', apMac: suAp.mac || '',
+          ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: c.kb == null ? null : Number(c.kb),
+          estado: c.estado || 'online', senal: c.senal == null ? '' : c.senal + ' dBm', canal: c.canal == null ? '' : String(c.canal) + (c.banda ? ' (' + c.banda + ')' : ''),
+          desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: '', ultimoOrden: ''
+        }, [['ST', suAp.grupo || 'Sin site tag']]));
+      });
+    }
+    var HC = window.HW_CLIENTES, HD = window.HW_DATOS;
+    if (HC && HC.clientes) {
+      var apHw = {};
+      ((HD && HD.controladoras) || []).forEach(function (c) {
+        (c.aps || []).forEach(function (a) { apHw[c.nombre + '|' + a.id] = { serial: a.serie || 'hw:' + c.nombre + ':' + soloHex(a.mac), grupo: a.grupo, mac: a.mac }; });
+      });
+      HC.clientes.forEach(function (c) {
+        var suAp = apHw[c.controladora + '|' + c.apId] || {};
+        lista.push(conRuta({
+          marca: 'Huawei', controladora: c.controladora, grupo: suAp.grupo || 'Sin grupo', vivo: true,
+          nombre: '', mac: c.mac || '', ip: c.ip || '', usuario: '', so: '', fabricante: '',
+          ap: c.ap || '', apSerial: suAp.serial || '', apMac: suAp.mac || '',
+          ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: null,
+          estado: 'online', senal: c.senal == null ? '' : c.senal + ' dBm', canal: c.banda || '',
+          desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: '', ultimoOrden: ''
+        }, [['AG', suAp.grupo || 'Sin grupo']]));
+      });
+    }
     var Z = window.SZ_CLIENTES, ZD = window.SZ_DATOS;
     if (Z && Z.clientes) {
       var serialPorMac = {}, apPorMac = {};
@@ -240,13 +349,13 @@
       generado: function () { return window.MERAKI_DATOS && window.MERAKI_DATOS.generadoEn; },
       placeholder: 'Escribe nombre, MAC, IP, serial…',
       estados: {
-        online: { txt: 'Funcionando', tono: 'ok', orden: 2 },
-        alerting: { txt: 'Con aviso', tono: 'alerta', orden: 1 },
-        offline: { txt: 'Sin conexión', tono: 'error', orden: 0 },
-        dormant: { txt: 'Sin uso', tono: 'gris', orden: 3 }
+        // Solo dos palabras: el color dice si hay alarma (verde sin alarma, naranja con alarma)
+        online: { txt: 'En línea', tono: 'ok', orden: 2, busca: 'en línea en linea' },
+        alerting: { txt: 'En línea', tono: 'alerta', orden: 1, busca: 'en línea en linea con alarma' },
+        offline: { txt: 'Caído', tono: 'error', orden: 0, busca: 'caído caido' }
       },
-      chips: [['', 'Total', 'total'], ['online', 'Funcionando', 'ok'], ['alerting', 'Con aviso', 'alerta'],
-        ['offline', 'Sin conexión', 'error'], ['dormant', 'Sin uso', 'gris']],
+      chips: [['', 'Total', 'total'], ['online', 'En línea', 'ok'], ['alerting', 'En línea con alarma', 'alerta'],
+        ['offline', 'Caídos', 'error']],
       campos: [['todo', 'Todos los campos'], ['nombre', 'Nombre'], ['mac', 'MAC'], ['grupo', 'Grupo / cliente'],
         ['dominio', 'Dominio'], ['zona', 'Zona'], ['grupoAp', 'Grupo AP'], ['ip', 'IP'], ['modelo', 'Modelo'], ['version', 'Versión'], ['serial', 'Serial'], ['estado', 'Estado']],
       cols: [
@@ -271,7 +380,7 @@
       titulo: '🏢 Clientes', unidad: 'dispositivos', clave: 'clientes-config',
       datos: datosClientes, globos: false,
       tipoFila: 'cli',
-      generado: function () { return (window.MERAKI_CLIENTES && window.MERAKI_CLIENTES.generadoEn) || (window.SZ_CLIENTES && window.SZ_CLIENTES.generadoEn); },
+      generado: function () { return (window.MERAKI_CLIENTES && window.MERAKI_CLIENTES.generadoEn) || (window.SZ_CLIENTES && window.SZ_CLIENTES.generadoEn) || (window.HW_CLIENTES && window.HW_CLIENTES.generadoEn) || (window.CISCO_CLIENTES && window.CISCO_CLIENTES.generadoEn); },
       sinDatos: 'Todavía no hay datos de dispositivos. Actualiza el script de Meraki (trae los dispositivos cada 15 min).',
       placeholder: 'Escribe IP, MAC, hostname, AP, SSID, VLAN…',
       estados: {
@@ -333,7 +442,7 @@
     function en(v) { return String(v == null ? '' : v).toLowerCase().indexOf(t) !== -1; }
     function enMac(k) { return hexQ.length >= 2 && soloHex(a[k]).indexOf(hexQ) !== -1; }
     var estadoTxt = (def.estados[a.estado] || {}).txt || a.estado;
-    if (campo === 'estado') return en(estadoTxt) || en(a.estado);
+    if (campo === 'estado') return en(estadoTxt) || en(a.estado) || en((def.estados[a.estado] || {}).busca);
     if (campo === 'grupo') return en(a.grupo) || en(a.controladora) || en(a.rutaTxt);
     if (campo !== 'todo') return en(a[campo]) || (def.macs.indexOf(campo) !== -1 && enMac(campo));
     if (def.macs.some(enMac)) return true;
@@ -427,8 +536,8 @@
 
     function globos(x) {
       if (!def.globos) return '';
-      return (x.al ? '<span class="ap-glob ap-glob-al" title="Con aviso">' + num(x.al) + '</span>' : '') +
-        (x.off ? '<span class="ap-glob ap-glob-off" title="Sin conexión">' + num(x.off) + '</span>' : '');
+      return (x.al ? '<span class="ap-glob ap-glob-al" title="En línea con alarma">' + num(x.al) + '</span>' : '') +
+        (x.off ? '<span class="ap-glob ap-glob-off" title="Caídos">' + num(x.off) + '</span>' : '');
     }
     function total(x) { return x.total ? '<small>' + num(x.total) + '</small>' : '<small class="ap-sinconec">sin conectar</small>'; }
     function activo(m, c, r) {
@@ -441,7 +550,7 @@
       return vacio ? '<span class="ap-toggle ap-toggle-vacio"></span>'
         : '<button type="button" class="ap-toggle" data-toggle="' + esc(clave) + '">' + (abierto ? '−' : '+') + '</button>';
     }
-    var ETIQ = { D: ['D', 'Dominio'], Z: ['Z', 'Zona'], AG: ['AG', 'Grupo de AP'] };
+    var ETIQ = { D: ['D', 'Dominio'], Z: ['Z', 'Zona'], AG: ['AG', 'Grupo de AP'], ST: ['ST', 'Site tag'] };
     function etiqueta(tipo) {
       return ETIQ[tipo] ? '<em class="ap-tag ap-tag-' + tipo + '">' + ETIQ[tipo][0] + '</em>' : '📁 ';
     }
@@ -494,10 +603,10 @@
     var propia = def.celda(c.k, a);
     if (propia != null) return propia;
     switch (c.k) {
-      case 'estado': return badge(def, a.estado);
+      case 'estado': return badge(def, a.estado);          // el motivo se ve solo en el detalle
       case 'mac': return '<code>' + esc(a.mac || '—') + '</code>';
       case 'ultimo': case 'desde': return '<small class="iv-muted">' + esc(a[c.k] || '—') + '</small>';
-      case 'version': case 'serial': case 'apSerial': return '<small>' + esc(a[c.k] || '—') + '</small>';
+      case 'version': case 'serial': case 'apSerial': return '<small>' + esc(serieVisible(a[c.k]) || '—') + '</small>';
       case 'controladora':
         return '<span class="ap-ctrl" style="--c:' + colorMarca(a.marca) + '">' + esc(a.marca) + '</span><br><small>' + esc(a.controladora) + '</small>' +
           (a.vivo ? '<br><span class="iv-vivo">● en vivo</span>' : '');
@@ -542,7 +651,8 @@
   function exportarCSV(def, lista) {
     var cols = colsVisibles(def);
     var texto = function (c, a) {
-      if (c.k === 'estado') return (def.estados[a.estado] || {}).txt || a.estado;
+      if (c.k === 'estado') return a.estado === 'alerting' ? 'En línea con alarma' + (a.motivo ? ' (' + a.motivo + ')' : '') : (def.estados[a.estado] || {}).txt || a.estado;
+      if (c.k === 'serial' || c.k === 'apSerial') return serieVisible(a[c.k]);
       if (c.k === 'controladora') return a.marca + ' · ' + a.controladora;
       if (c.k === 'kb') return a.kb == null ? '' : tamano(a.kb);
       return a[c.k] == null ? '' : a[c.k];
@@ -583,13 +693,17 @@
             def.campos.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') +
             '</select><input type="search" id="ap-q" placeholder="' + esc(def.placeholder) + '" autocomplete="off"></div>' +
           '<button type="button" class="iv-btn iv-btn-sec" id="ap-limpiar">Limpiar</button>' +
+          (def.tipoFila === 'ap' ? '<span class="ap-esp"></span><button type="button" class="iv-btn ap-btn-reinicio" data-reiniciar="1" ' +
+            'title="Selecciona un AP de la tabla y luego reinícialo">⟳ Reiniciar AP</button>' : '') +
         '</div>' +
+        '<div id="ap-modal"></div>' +
         '<div class="ap-cuerpo">' +
           '<aside class="iv-card ap-arbol"><div class="ap-arbol-tit">Grupos</div><div id="ap-arbol"></div></aside>' +
           '<div class="iv-card ap-tabla-card">' +
             '<div class="ap-panel-top"><span class="ap-panel-tit" id="ap-tit"></span><span id="ap-mini"></span><span class="ap-esp"></span>' +
               '<button type="button" class="ap-ico" id="ap-refrescar" title="Actualizar">⟳</button>' +
               '<button type="button" class="ap-ico" id="ap-export" title="Exportar a Excel (CSV)">⬇</button>' +
+              (def.tipoFila === 'ap' ? '<button type="button" class="ap-ico" data-excel-abrir="1" title="Subir switches y puertos (Excel)">📥</button>' : '') +
               '<button type="button" class="ap-ico" id="ap-engrane" title="Elegir columnas">⚙️</button></div>' +
             '<div id="ap-aj"></div>' +
             '<div class="ap-info" id="ap-info"></div>' +
@@ -618,7 +732,7 @@
             return '<span class="ap-mini ap-mini-' + tono + '" title="' + ch[1] + '">' +
               num(lista.filter(function (a) { return a.estado === ch[0]; }).length) + '</span>';
           }).join('');
-        $('#ap-aj').innerHTML = S.ajustes ? panelAjustes(def) : '';
+        $('#ap-aj').innerHTML = S.ajustes ? panelAjustes(def) : S.excel ? panelExcel(def) : '';
         $('#ap-engrane').classList.toggle('activo', S.ajustes);
         var anchos = def.CFG.anchos || {}, fijo = cols.some(function (c) { return anchos[c.k]; });
         $('#ap-cab').innerHTML = cols.map(function (c) {
@@ -656,7 +770,7 @@
       });
       $('#ap-export').addEventListener('click', function () { exportarCSV(def, cont._lista || []); });
       $('#ap-refrescar').addEventListener('click', function () { V[id](cont); });
-      $('#ap-engrane').addEventListener('click', function () { S.ajustes = !S.ajustes; pintar(); });
+      $('#ap-engrane').addEventListener('click', function () { S.ajustes = !S.ajustes; S.excel = false; pintar(); });
 
       cont._pintar = pintar;
       cont._def = def;
@@ -669,6 +783,19 @@
         cont.addEventListener('drop', alSoltar);
         cont.addEventListener('dragend', alTerminar);
         cont.addEventListener('mousedown', alRedimensionar);
+        cont.addEventListener('change', function (e) {
+          if (e.target.id === 'ap-excel-archivo') cargarArchivoExcel(cont, cont._def, e.target.files[0]);
+        });
+        cont.addEventListener('dragover', function (e) {
+          var z = e.target.closest && e.target.closest('#ap-excel-zona');
+          if (z && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1) { e.preventDefault(); z.classList.add('sobre'); }
+        });
+        cont.addEventListener('drop', function (e) {
+          var z = e.target.closest && e.target.closest('#ap-excel-zona');
+          if (z && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            e.preventDefault(); cargarArchivoExcel(cont, cont._def, e.dataTransfer.files[0]);
+          }
+        });
       }
       pintar();
       $('#ap-q').focus();
@@ -681,7 +808,14 @@
     var pintar = function () { cont._pintar(); };
     var t;
     if (cont._sinClic) { cont._sinClic = false; return; }      // se acaba de cambiar el ancho de una columna
+    if (e.target.closest('[data-reiniciar]')) { pedirReinicio(cont, def); return; }
+    if (e.target.closest('[data-rein-no]')) { cont.querySelector('#ap-modal').innerHTML = ''; return; }
+    if ((t = e.target.closest('[data-rein-si]'))) { ejecutarReinicio(cont, def, t); return; }
     if ((t = e.target.closest('[data-cerrar-det]'))) { S.detalle = null; pintar(); return; }
+    if (e.target.closest('[data-excel-abrir]')) { S.excel = !S.excel; S.ajustes = false; S.excelMsg = ''; pintar(); return; }
+    if (e.target.closest('[data-excel-cerrar]')) { S.excel = false; pintar(); return; }
+    if (e.target.closest('[data-excel-plantilla]')) { descargarPlantilla(); return; }
+    if (e.target.closest('[data-excel-borrar]')) { localStorage.removeItem(CLAVE_EXCEL); S.excelMsg = 'Datos del Excel borrados.'; pintar(); return; }
     if ((t = e.target.closest('[data-tab]'))) { S.detalle.tab = t.getAttribute('data-tab'); pintar(); return; }
     if ((t = e.target.closest('[data-recargar-det]'))) {
       t.disabled = true; t.textContent = '⟳ Recargando…';
@@ -785,7 +919,8 @@
 
   function recargarArchivos(listo) {
     var archivos = ['meraki-datos.local.js', 'meraki-clientes.local.js', 'meraki-radios.local.js', 'meraki-switches.local.js',
-      'sz-datos.local.js', 'sz-clientes.local.js'];
+      'sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
+      'cisco-datos.local.js', 'cisco-clientes.local.js'];
     var n = archivos.length;
     archivos.forEach(function (f) {
       var s = document.createElement('script');
@@ -827,7 +962,20 @@
     var cab = '<div class="apf-sw"><div class="apf-sw-top"><span class="apf-sw-tit">🔌 Conexión al switch</span>' +
       (W ? '<span class="iv-vivo">● en vivo</span><span class="ap-esp"></span><span class="iv-muted">actualizado ' + esc(String(W.generadoEn || '').slice(11, 16)) + '</span>' : '') + '</div>';
     var p = W ? buscarPuerto(ap) : null;
-    if (!p && ap.marca !== 'Meraki') return '';   // Ruckus u otra marca sin switch Meraki: no se muestra el bloque
+    var x = p ? null : excelDe(ap);
+    if (!p && x) {
+      return '<div class="apf-sw"><div class="apf-sw-top"><span class="apf-sw-tit">🔌 Conexión al switch</span><i class="dt-tag dt-tag-xl">según Excel</i></div>' +
+        '<div class="apf-sw-camino"><span class="apf-sw-nodo">🗄️ ' + esc(x.sw) + '</span><span class="iv-muted">—</span>' +
+        '<span class="apf-sw-puerto">' + (/^\d+$/.test(x.puerto) ? 'Puerto ' : '') + esc(x.puerto || '—') + '</span><span class="iv-muted">—</span>' +
+        '<span class="apf-sw-nodo">📶 ' + esc(String(ap.nombre).split('/')[0]) + '</span></div>' +
+        '<div class="apf-sw-grid">' +
+          '<div><span>Errores</span><b>' + cajaErrores(ap, cls, null) + '</b></div>' +
+          '<div><span>IP del switch</span><b>' + esc(x.ip || '—') + '</b></div>' +
+          '<div><span>VLAN</span><b>' + esc(x.vlan || '—') + '</b></div>' +
+          '<div><span>Enlace y PoE</span><b class="iv-muted">Solo en vivo (switch Meraki)</b></div>' +
+        '</div></div>';
+    }
+    if (!p && ap.marca !== 'Meraki') return '';   // Ruckus u otra marca sin switch Meraki ni Excel: no se muestra el bloque
     if (!p) {
       var motivo = !W ? 'Todavía no hay datos de switches. Se cargan junto con los radios (cada 30 min o lo que hayas configurado).'
         : 'Sin información de switch: este AP no aparece en ningún switch Meraki (puede estar en un switch de otra marca o con LLDP/CDP apagado).';
@@ -918,6 +1066,229 @@
     return { radios: radios, ap: datos, ssids: ssids, salud: salud };
   }
 
+  /* ================= Switch y puerto desde Excel (proyectos documentados) =================
+     Se guarda solo en este navegador (localStorage), nunca en GitHub. */
+  var CLAVE_EXCEL = 'aps-switches-excel';
+  function excelCargado() {
+    try { return JSON.parse(localStorage.getItem(CLAVE_EXCEL) || 'null'); } catch (e) { return null; }
+  }
+  function clavesAp(ap) {
+    var k = [], mac = soloHex(ap.mac), base = nombreBase(ap.nombre);
+    if (mac.length === 12) k.push('m:' + mac);
+    if (ap.serial && ap.serial.indexOf(':') === -1) k.push('s:' + String(ap.serial).toUpperCase());
+    if (base) k.push('n:' + base);
+    return k;
+  }
+  function excelDe(ap) {
+    var X = excelCargado();
+    if (!X || !X.filas) return null;
+    var ks = clavesAp(ap);
+    for (var i = 0; i < ks.length; i++) if (X.filas[ks[i]]) return X.filas[ks[i]];
+    return null;
+  }
+  function claveDeTexto(v) {
+    v = String(v == null ? '' : v).trim();
+    if (!v) return null;
+    var hex = soloHex(v);
+    if (hex.length === 12 && /^[0-9a-f:\-\.\s]+$/i.test(v)) return 'm:' + hex;
+    if (/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(v) || /^\d{9,14}$/.test(v)) return 's:' + v.toUpperCase();
+    return 'n:' + nombreBase(v);
+  }
+  // Dónde está conectado el AP: en vivo (switch Meraki) y/o según Excel
+  function switchDeAp(ap) {
+    var p = buscarPuerto(ap), x = excelDe(ap);
+    var vivo = p ? { sw: p.switch.nombre, puerto: String(p.puerto) } : null;
+    var excel = x ? { sw: x.sw, puerto: String(x.puerto || ''), ip: x.ip, vlan: x.vlan } : null;
+    var distinto = vivo && excel && (vivo.sw.toLowerCase() !== String(excel.sw).toLowerCase() ||
+      vivo.puerto.replace(/\D+/g, '') !== excel.puerto.replace(/^.*?(\d+)$/, '$1'));
+    return { vivo: vivo, excel: excel, distinto: distinto };
+  }
+
+  // --- Lector de .xlsx sin librerías (el .xlsx es un zip con XML adentro)
+  function leerXlsx(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf);
+    var fin = -1;
+    for (var i = buf.byteLength - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+    if (fin < 0) return Promise.reject(new Error('El archivo no es un Excel válido (.xlsx).'));
+    var n = dv.getUint16(fin + 10, true), pos = dv.getUint32(fin + 16, true), archivos = {};
+    for (var k = 0; k < n; k++) {
+      var metodo = dv.getUint16(pos + 10, true), tam = dv.getUint32(pos + 20, true);
+      var ln = dv.getUint16(pos + 28, true), le = dv.getUint16(pos + 30, true), lc = dv.getUint16(pos + 32, true);
+      var off = dv.getUint32(pos + 42, true);
+      var nombre = new TextDecoder().decode(u8.subarray(pos + 46, pos + 46 + ln));
+      archivos[nombre] = { metodo: metodo, tam: tam, off: off };
+      pos += 46 + ln + le + lc;
+    }
+    function abrir(nombre) {
+      var a = archivos[nombre];
+      if (!a) return Promise.resolve(null);
+      var ini = a.off + 30 + dv.getUint16(a.off + 26, true) + dv.getUint16(a.off + 28, true);
+      var datos = u8.subarray(ini, ini + a.tam);
+      if (a.metodo === 0) return Promise.resolve(new TextDecoder().decode(datos));
+      if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('Este navegador no puede leer .xlsx: guarda el archivo como CSV.'));
+      var flujo = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(flujo).text();
+    }
+    var hoja = Object.keys(archivos).filter(function (x) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(x); }).sort()[0];
+    return Promise.all([abrir('xl/sharedStrings.xml'), abrir(hoja)]).then(function (r) {
+      var xml = new DOMParser(), textos = [];
+      if (r[0]) {
+        var sst = xml.parseFromString(r[0], 'application/xml').getElementsByTagName('si');
+        for (var i = 0; i < sst.length; i++) {
+          var ts = sst[i].getElementsByTagName('t'), t = '';
+          for (var j = 0; j < ts.length; j++) t += ts[j].textContent;
+          textos.push(t);
+        }
+      }
+      var filas = [], rows = xml.parseFromString(r[1] || '', 'application/xml').getElementsByTagName('row');
+      for (var a = 0; a < rows.length; a++) {
+        var fila = [], cs = rows[a].getElementsByTagName('c');
+        for (var b = 0; b < cs.length; b++) {
+          var ref = cs[b].getAttribute('r') || '', col = 0, letras = ref.replace(/\d+/g, '');
+          for (var c = 0; c < letras.length; c++) col = col * 26 + (letras.charCodeAt(c) - 64);
+          var tipo = cs[b].getAttribute('t'), v = cs[b].getElementsByTagName('v')[0], is = cs[b].getElementsByTagName('t')[0];
+          var val = tipo === 's' ? textos[Number(v && v.textContent)] : tipo === 'inlineStr' ? (is && is.textContent) : (v && v.textContent);
+          fila[(col || b + 1) - 1] = val == null ? '' : String(val);
+        }
+        filas.push(fila);
+      }
+      return filas;
+    });
+  }
+  function leerCsv(texto) {
+    var sep = (texto.split('\n')[0].match(/;/g) || []).length >= (texto.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+    return texto.replace(/^\ufeff/, '').split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) {
+      var out = [], cur = '', q = false;
+      for (var i = 0; i < l.length; i++) {
+        var ch = l[i];
+        if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+        else if (ch === sep && !q) { out.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      out.push(cur);
+      return out;
+    });
+  }
+  function procesarTabla(filas, archivo) {
+    if (!filas.length) throw new Error('El archivo está vacío.');
+    var cab = filas[0].map(function (h) { return String(h || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); });
+    function col(re) { for (var i = 0; i < cab.length; i++) if (re.test(cab[i])) return i; return -1; }
+    var cAp = col(/^(ap|nombre|name|mac|serie|serial|equipo|punto)/), cSw = col(/switch|^sw\b|^sw /), cPt = col(/puerto|port|interfa/);
+    var cIp = col(/^ip|ip del sw|ip sw|ip switch/), cVl = col(/vlan/);
+    if (cAp < 0 || cSw < 0 || cPt < 0) throw new Error('No encontré las columnas. La primera fila debe tener: AP, Switch y Puerto.');
+    var datos = {}, total = 0;
+    filas.slice(1).forEach(function (f) {
+      var k = claveDeTexto(f[cAp]);
+      if (!k || !String(f[cSw] || '').trim()) return;
+      total++;
+      datos[k] = { ap: String(f[cAp]).trim(), sw: String(f[cSw]).trim(), puerto: String(f[cPt] || '').trim(),
+        ip: cIp >= 0 ? String(f[cIp] || '').trim() : '', vlan: cVl >= 0 ? String(f[cVl] || '').trim() : '' };
+    });
+    // ¿Cuáles APs del Excel existen en las controladoras?
+    var claves = {};
+    datosAps().forEach(function (a) { clavesAp(a).forEach(function (k) { claves[k] = 1; }); });
+    var noEncontrados = Object.keys(datos).filter(function (k) { return !claves[k]; }).map(function (k) { return datos[k].ap; });
+    var X = { archivo: archivo, cargado: new Date().toLocaleString('es-EC'), filas: datos, total: total, noEncontrados: noEncontrados };
+    localStorage.setItem(CLAVE_EXCEL, JSON.stringify(X));
+    return X;
+  }
+  function panelExcel(def) {
+    var X = excelCargado(), res = def.S.excelMsg || '';
+    return '<div class="ap-ajustes ap-excel"><div class="ap-aj-top"><b>📥 Switches y puertos desde Excel</b>' +
+      '<span class="ap-esp"></span><button type="button" class="ap-ico" data-excel-cerrar="1" title="Cerrar">✕</button></div>' +
+      '<p class="ap-aj-tip">La primera fila debe tener los títulos <b>AP</b> (nombre, MAC o serie), <b>Switch</b> y <b>Puerto</b>. Opcional: <b>IP switch</b> y <b>VLAN</b>. ' +
+        'Sirve .xlsx o .csv. Los datos se quedan solo en esta computadora.</p>' +
+      '<label class="ap-excel-zona" id="ap-excel-zona"><input type="file" id="ap-excel-archivo" accept=".xlsx,.csv" hidden>' +
+        'Arrastra el archivo aquí o <u>haz clic para elegirlo</u></label>' +
+      (res ? '<div class="ap-excel-res">' + res + '</div>' : '') +
+      (X ? '<div class="ap-excel-res">Cargado: <b>' + esc(X.archivo) + '</b> (' + esc(X.cargado) + ') · ' + num(X.total) + ' filas' +
+        (X.noEncontrados && X.noEncontrados.length ? ' · <span class="iv-rojo">' + num(X.noEncontrados.length) + ' APs no encontrados</span>' +
+          '<details><summary>Ver cuáles</summary><small>' + X.noEncontrados.slice(0, 200).map(esc).join(', ') + '</small></details>' : ' · todos encontrados ✔') + '</div>' : '') +
+      '<div class="ap-aj-bot"><button type="button" class="iv-btn iv-btn-sec" data-excel-plantilla="1">⬇ Descargar plantilla</button>' +
+        (X ? '<button type="button" class="iv-btn iv-btn-sec" data-excel-borrar="1">Borrar datos cargados</button>' : '') + '</div></div>';
+  }
+  function cargarArchivoExcel(cont, def, file) {
+    if (!file) return;
+    var esCsv = /\.csv$/i.test(file.name);
+    def.S.excelMsg = 'Leyendo ' + esc(file.name) + '…'; cont._pintar();
+    var lect = esCsv ? file.text().then(leerCsv) : file.arrayBuffer().then(leerXlsx);
+    lect.then(function (filas) {
+      var X = procesarTabla(filas, file.name);
+      def.S.excelMsg = '✔ Listo: ' + num(X.total) + ' APs con switch y puerto.';
+      cont._pintar();
+    }).catch(function (e) { def.S.excelMsg = '<span class="iv-rojo">❌ ' + esc(e.message || e) + '</span>'; cont._pintar(); });
+  }
+  function descargarPlantilla() {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeffAP;Switch;Puerto;IP switch;VLAN\r\njbg-alberguesanchezaguilar_4;SW-ALB-PISO1;Gi1/0/12;10.98.212.1;80\r\n'], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'plantilla_switches_aps.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ================= Reinicio de AP (lo ejecuta acciones.py en esta máquina) ================= */
+  var REINICIABLES = { Meraki: 1, Ruckus: 1, Huawei: 1 };
+  function apSeleccionado(def) {
+    var D = def.S.detalle;
+    if (!D || D.tipo !== 'ap') return null;
+    return datosAps().filter(function (a) { return a.serial === D.key; })[0] || null;
+  }
+  function modal(cont, html) { cont.querySelector('#ap-modal').innerHTML = '<div class="ap-modal-fondo"><div class="ap-modal">' + html + '</div></div>'; }
+  function cargarAcciones(listo) {
+    // El token lo deja acciones.py en acciones.local.js cada vez que arranca
+    var s = document.createElement('script');
+    s.src = 'acciones.local.js?t=' + Date.now();
+    s.onload = function () { s.remove(); listo(window.ACCIONES || null); };
+    s.onerror = function () { s.remove(); listo(null); };
+    document.head.appendChild(s);
+  }
+  function pedirReinicio(cont, def) {
+    var ap = apSeleccionado(def);
+    if (!ap) {
+      modal(cont, '<div class="ap-modal-tit">ℹ️ Selecciona un AP</div><p class="ap-modal-txt">Haz clic en un AP de la tabla y luego en <b>Reiniciar AP</b>.</p>' +
+        '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">Entendido</button></div>');
+      return;
+    }
+    if (!REINICIABLES[ap.marca] || ap.porSwitch) {
+      modal(cont, '<div class="ap-modal-tit">ℹ️ No disponible</div><p class="ap-modal-txt">Reiniciar APs de <b>' + esc(ap.marca) + '</b> todavía no está disponible.</p>' +
+        '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">Entendido</button></div>');
+      return;
+    }
+    var n = infoAp(ap).conectados.length;
+    modal(cont, '<div class="ap-modal-tit">⚠️ ¿Se procederá con el reinicio?</div>' +
+      '<p class="ap-modal-txt">AP: <b>' + esc(nombreBase(ap.nombre) ? String(ap.nombre).split('/')[0] : ap.nombre) + '</b><br>' +
+      '<span class="iv-muted">' + esc(ap.marca + ' · ' + ap.controladora) + '</span><br>' +
+      (ap.estado === 'offline' ? '<span class="iv-rojo">El AP figura como caído: es posible que no reciba la orden.</span>'
+        : n ? '<span class="iv-rojo">' + n + (n === 1 ? ' usuario conectado perderá' : ' usuarios conectados perderán') + ' el WiFi unos 2 a 3 minutos.</span>'
+        : 'No tiene usuarios conectados en este momento.') + '</p>' +
+      '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">No</button>' +
+      '<button type="button" class="iv-btn ap-btn-peligro" data-rein-si="1">Sí, reiniciar</button></div>');
+    cont._reinAp = ap; cont._reinN = n;
+  }
+  function ejecutarReinicio(cont, def, boton) {
+    var ap = cont._reinAp;
+    if (!ap) return;
+    boton.disabled = true; boton.textContent = 'Enviando…';
+    var fin = function (ok, msg) {
+      modal(cont, '<div class="ap-modal-tit">' + (ok ? '✔ Orden enviada' : '❌ No se pudo reiniciar') + '</div>' +
+        '<p class="ap-modal-txt">' + esc(msg) + (ok ? '<br><span class="iv-muted">El AP volverá en 2 a 3 minutos. El estado se actualiza en la próxima consulta de la controladora.</span>' : '') + '</p>' +
+        '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">Cerrar</button></div>');
+    };
+    cargarAcciones(function (A) {
+      if (!A || !A.token) {
+        fin(false, 'El programa de acciones no está corriendo. En una terminal: cd D:\\Documentos\\Meraki y luego python acciones.py');
+        return;
+      }
+      fetch(A.url + '/reiniciar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: A.token, marca: ap.marca, controladora: ap.controladora, nombre: ap.nombre,
+          mac: ap.mac, serial: serieVisible(ap.serial), hwId: ap.hwId || null, usuarios: cont._reinN })
+      }).then(function (r) { return r.json(); })
+        .then(function (r) { fin(!!r.ok, r.ok ? r.mensaje : r.error); })
+        .catch(function () { fin(false, 'El programa de acciones no responde. Revisa que esté corriendo: python acciones.py'); });
+    });
+  }
+
   /* ================= Detalle abajo de la tabla (formato tipo SmartZone, igual para todas las marcas) ================= */
   function abrirDetalle(cont, def, tipo, key) {
     var S = def.S;
@@ -932,8 +1303,12 @@
   function infoAp(ap) {
     var R = window.MERAKI_RADIOS, rd = R && R.aps ? R.aps[ap.serial] : null;
     var macAp = soloHex(ap.mac);
-    var cls = datosClientes().filter(function (c) { return c.apSerial === ap.serial || (macAp && soloHex(c.apMac) === macAp); })
-      .sort(function (a, b) { return (b.estado === 'online') - (a.estado === 'online') || (b.kb || 0) - (a.kb || 0); });
+    var idx = clientesPorAp(), vistos = {}, cls = [];
+    (idx['s:' + ap.serial] || []).concat(macAp.length === 12 ? idx['m:' + macAp] || [] : []).forEach(function (c) {
+      var k = c.marca + '|' + c.mac;
+      if (!vistos[k]) { vistos[k] = 1; cls.push(c); }
+    });
+    cls.sort(function (a, b) { return (b.estado === 'online') - (a.estado === 'online') || (b.kb || 0) - (a.kb || 0); });
     var conectados = cls.filter(function (c) { return c.estado === 'online'; });
     var kb = cls.reduce(function (t, c) { return t + (c.kb || 0); }, 0);
     // SSID: VLAN y usuarios según los dispositivos conectados
@@ -956,6 +1331,13 @@
     return { R: R, rd: rd, cls: cls, conectados: conectados, kb: kb, ssids: ssids, completos: !!((ap.wlans && ap.wlans.length) || (rd && rd.ssids && rd.ssids.length)) };
   }
 
+  function filasSwitch(ap) {
+    var W = switchDeAp(ap), d = W.vivo || W.excel;
+    var tag = W.vivo ? ' <i class="dt-tag dt-tag-vivo">en vivo</i>' : W.excel ? ' <i class="dt-tag dt-tag-xl">Excel</i>' : '';
+    var aviso = W.distinto ? '<div class="iv-rojo ct-chico">⚠ El Excel dice ' + esc(W.excel.sw) + ' · ' + esc(W.excel.puerto) + '</div>' : '';
+    return fila('Switch', d ? esc(d.sw) + tag : '') +
+      fila('Puerto', d && d.puerto ? (/^\d+$/.test(d.puerto) ? 'Puerto ' : '') + esc(d.puerto) + aviso : '');
+  }
   function fila(et, v) { return '<div class="dt-f"><span>' + et + '</span><b>' + (v == null || v === '' ? '<i class="iv-muted">—</i>' : v) + '</b></div>'; }
   function seccion(titulo, cuerpo, extra) {
     return '<div class="dt-sec' + (extra ? ' ' + extra : '') + '"><div class="dt-sec-tit">' + titulo + '</div><div class="dt-sec-cuerpo">' + cuerpo + '</div></div>';
@@ -989,12 +1371,12 @@
     var p = partesNombre(ap.nombre);
     var fa = fallasAp(ap, I.cls);
     cont._detUsuarios = I.cls; cont._detNombre = ap.nombre;
-    var gen = ((ap.marca === 'Ruckus' ? window.SZ_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
+    var gen = ((ap.marca === 'Ruckus' ? window.SZ_DATOS : ap.marca === 'Huawei' ? window.HW_DATOS : ap.marca === 'Cisco' && !ap.porSwitch ? window.CISCO_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
 
     var tabs = [['general', 'General'], ['usuarios', 'Usuarios (' + num(I.conectados.length) + ')'], ['radios', 'Radios y RF'],
       ['switch', 'Switch y errores'], ['eventos', 'Eventos']];
     var cab = '<div class="dt-cab"><span class="dt-ico">📶</span><b class="dt-nom">' + esc(p.aux ? p.login + '_' + p.aux : ap.nombre) + '</b>' +
-      (p.ubic ? '<span class="apf-ubic">📍 ' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado) +
+      (p.ubic ? '<span class="apf-ubic">📍 ' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado, ap.motivo) +
       '<span class="iv-muted">' + esc(ap.marca + ' · ' + ap.controladora) + (gen ? ' · actualizado ' + esc(String(gen).slice(11, 16) || gen) : '') + '</span><span class="ap-esp"></span>' +
       '<button type="button" class="iv-btn iv-btn-sec" data-recargar-det="1">⟳ Recargar</button>' +
       (ap.marca === 'Meraki' ? '<a class="iv-btn iv-btn-sec" href="https://dashboard.meraki.com" target="_blank" rel="noopener">Abrir Meraki ↗</a>' : '') +
@@ -1006,20 +1388,25 @@
     var cuerpo = '';
     if (tab === 'general') {
       var dhcpTxt = fa.dhcp && fa.dhcp.n ? '<span class="iv-rojo">' + num(fa.dhcp.n) + ' fallas · ' + num(fa.dhcp.usuarios) + ' usuarios</span>' : (fa.hayDatos ? 'Ninguna' : '');
-      var info = fila('Nombre', esc(ap.nombre)) + fila('MAC', '<code>' + esc(ap.mac || '') + '</code>') + fila('Serie', esc(ap.serial && ap.serial.indexOf(':') === -1 ? ap.serial : '')) +
+      var info = fila('Nombre', esc(ap.nombre)) + fila('MAC', '<code>' + esc(ap.mac || '') + '</code>') + fila('Serie', esc(serieVisible(ap.serial))) +
         fila('Modelo', esc(ap.modelo)) + fila('Firmware', esc(ap.version)) + fila('IP', esc(ap.ip)) +
         fila('Ubicación', esc(p.ubic || ap.ubic || '')) +
         fila('Coordenadas GPS', ap.gps ? '<a class="dt-link" href="https://www.google.com/maps?q=' + ap.gps[0] + ',' + ap.gps[1] + '" target="_blank" rel="noopener">' +
-          ap.gps[0] + ', ' + ap.gps[1] + ' ↗</a>' : '') + (ap.etiquetas ? fila('Etiquetas', esc(ap.etiquetas)) : '');
-      var estado = fila('Conexión', badge(PANTALLAS['aps-buscar'], ap.estado)) + fila('Último reporte', esc(ap.ultimo || '')) +
+          ap.gps[0] + ', ' + ap.gps[1] + ' ↗</a>' : '') + filasSwitch(ap) + (ap.etiquetas ? fila('Etiquetas', esc(ap.etiquetas)) : '');
+      var estado = fila('Conexión', badge(PANTALLAS['aps-buscar'], ap.estado, ap.motivo)) + fila('Último reporte', esc(ap.ultimo || '')) +
         (ap.marca === 'Ruckus' ? fila('Encendido hace', rf.uptimeSeg != null ? duracion(rf.uptimeSeg) : '') + fila('Configuración', esc(rf.configuracion || '')) +
           fila('PoE', esc(rf.poe || '')) + fila('VLAN de gestión', rf.vlanGestion == null ? '' : esc(rf.vlanGestion)) : '') +
+        (ap.marca === 'Huawei' ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('ID en la AC', esc(ap.hwId)) : '') +
+        (ap.cisco ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('Modo', esc(ap.cisco.modo || '')) +
+          fila('Último reinicio por', esc(ap.cisco.motivoReinicio || '')) : '') +
         fila('Usuarios conectados', num(I.conectados.length)) + fila('Vistos última hora', num(I.cls.length)) +
         fila('Consumo última hora', tamano(I.kb) || '0 KB') + (ap.marca === 'Meraki' ? fila('Fallas DHCP (1 h)', dhcpTxt) : '');
       var ubic = ap.marca === 'Ruckus'
         ? fila('Controladora', 'Ruckus ' + esc(ap.controladora)) + fila('Dominio', esc((ap.dominioRuta && ap.dominioRuta.length ? ap.dominioRuta.join(' › ') : ap.dominio) || 'System')) +
           fila('Zona', esc(ap.zona || '')) + fila('Grupo AP', esc(ap.grupoAp || '')) + (rf.gruposWlan ? fila('Grupos WLAN', esc(rf.gruposWlan)) : '')
-        : fila('Marca', esc(ap.marca)) + fila(ap.marca === 'Meraki' ? 'Organización' : 'Controladora', esc(ap.controladora)) + fila('Red', esc(ap.grupo || '')) +
+        : fila('Marca', esc(ap.marca)) + fila(ap.marca === 'Meraki' ? 'Organización' : 'Controladora', esc(ap.controladora)) +
+          fila(ap.marca === 'Huawei' ? 'Grupo AP' : ap.cisco ? 'Site tag' : 'Red', esc(ap.grupo || '')) +
+          (ap.cisco ? fila('Policy tag', esc(ap.cisco.policyTag || '')) + fila('RF tag', esc(ap.cisco.rfTag || '')) : '') +
           (p.login ? fila('Login (sede)', esc(p.login)) : '') + (p.aux ? fila('Auxiliar', esc(p.aux)) : '');
       var wlans = I.ssids.length
         ? '<table class="iv-tabla dt-tabla"><thead><tr><th>SSID (' + I.ssids.length + ')</th><th>Bandas</th><th>VLAN</th><th>Usuarios</th></tr></thead><tbody>' +
@@ -1045,11 +1432,16 @@
           }).join('') + '</tbody></table>' + (I.R && I.R.generadoEn ? '<div class="iv-muted ct-chico">Radios actualizados ' + esc(I.R.generadoEn) + '</div>' : '')
         : '<div class="iv-muted">' + (ap.estado === 'offline' ? 'El AP está sin conexión: no está transmitiendo.'
           : ap.marca === 'Meraki' ? 'Todavía no hay datos de radios para este AP. El script los trae cada 30 minutos.' : 'Radios de ' + esc(ap.marca) + ': próximamente.') + '</div>';
+      if (ap.marca === 'Huawei' && I.conectados.length) {
+        var porBanda = {};
+        I.conectados.forEach(function (c) { var b = c.canal || '—'; porBanda[b] = (porBanda[b] || 0) + 1; });
+        radios += '<div class="ct-chico" style="margin-top:6px">Usuarios por banda: ' + Object.keys(porBanda).sort().map(function (b) { return esc(b) + ': <b>' + porBanda[b] + '</b>'; }).join(' · ') + '</div>';
+      }
       cuerpo = seccion('Radios', radios) + (rk && rk.salud ? rk.salud.replace('ct-f-borde apf-bloque', 'dt-sec').replace('<h4>Salud del RF</h4>', '<div class="dt-sec-tit">Salud del RF</div>') : '');
     } else if (tab === 'switch') {
       var sw = bloqueSwitch(ap, I.cls);
       cuerpo = sw || seccion('Conexión y errores', '<div class="dt-cols">' +
-        fila('Switch', '<span class="iv-muted">La SZ no informa el switch; si el AP cuelga de un switch Meraki saldrá aquí.</span>') +
+        fila('Switch', '<span class="iv-muted">La controladora no informa el switch; si el AP cuelga de un switch Meraki o está en el Excel, saldrá aquí.</span>') +
         fila('PoE', esc(rf.poe || '')) + fila('Fallas de conexión', rf.fallasConexion == null ? '' : esc(rf.fallasConexion)) + '</div>');
     } else {
       cuerpo = seccion('Eventos del AP', '<div class="iv-muted">Próximamente: lo que pasa en el AP (usuarios que se unen, IP renovadas, cambios de canal, reinicios), ' +
@@ -1268,15 +1660,22 @@
   }, 300000);
   // SmartZone: se revisan sus archivos cada minuto
   var genSz = (window.SZ_DATOS || {}).generadoEn, genSzCl = (window.SZ_CLIENTES || {}).generadoEn;
+  var genHw = (window.HW_DATOS || {}).generadoEn, genHwCl = (window.HW_CLIENTES || {}).generadoEn;
+  var genCs = (window.CISCO_DATOS || {}).generadoEn, genCsCl = (window.CISCO_CLIENTES || {}).generadoEn;
   setInterval(function () {
-    ['sz-datos.local.js', 'sz-clientes.local.js'].forEach(function (f) {
+    ['sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
+      'cisco-datos.local.js', 'cisco-clientes.local.js'].forEach(function (f) {
       var s = document.createElement('script');
       s.src = f + '?t=' + Date.now();
       s.onload = function () {
         s.remove();
         var g1 = (window.SZ_DATOS || {}).generadoEn, g2 = (window.SZ_CLIENTES || {}).generadoEn;
-        if (g1 !== genSz) { genSz = g1; refrescarSiAbierta('aps-buscar'); try { window.dispatchEvent(new Event('meraki-actualizado')); } catch (e) {} }
-        if (g2 !== genSzCl) { genSzCl = g2; refrescarSiAbierta('clientes-buscar'); }
+        var h1 = (window.HW_DATOS || {}).generadoEn, h2 = (window.HW_CLIENTES || {}).generadoEn;
+        var c1 = (window.CISCO_DATOS || {}).generadoEn, c2 = (window.CISCO_CLIENTES || {}).generadoEn;
+        if (c1 !== genCs) { genCs = c1; genSz = null; }
+        if (c2 !== genCsCl) { genCsCl = c2; genSzCl = null; }
+        if (g1 !== genSz || h1 !== genHw) { genSz = g1; genHw = h1; refrescarSiAbierta('aps-buscar'); try { window.dispatchEvent(new Event('meraki-actualizado')); } catch (e) {} }
+        if (g2 !== genSzCl || h2 !== genHwCl) { genSzCl = g2; genHwCl = h2; refrescarSiAbierta('clientes-buscar'); }
       };
       s.onerror = function () { s.remove(); };
       document.head.appendChild(s);

@@ -515,3 +515,31 @@ body.ap-redimensionando, body.ap-redimensionando * { cursor: col-resize !importa
 .dt-link:hover { text-decoration: underline; }
 @media (max-width: 1100px) { .dt-grid2, .dt-grid3, .dt-cols { grid-template-columns: minmax(0, 1fr); } }
 .dt-f code { white-space: nowrap; font-size: 12px; }
+
+/* Estado: motivo de la alarma */
+.ap-motivo { display: block; color: #8a5a00; font-size: 11px; margin-top: 2px; white-space: normal; }
+.ap-tabla-fija .ap-motivo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Origen del dato de switch */
+.dt-tag { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; margin-left: 6px; }
+.dt-tag-vivo { background: #e3f3ea; color: #1d6a41; }
+.dt-tag-xl { background: #fdf0d5; color: #8a5a00; }
+/* Panel de carga del Excel */
+.ap-excel-zona { display: block; border: 2px dashed #c3d0de; border-radius: 8px; padding: 18px; text-align: center; color: #4b6079; cursor: pointer; margin: 6px 0 10px; }
+.ap-excel-zona:hover, .ap-excel-zona.sobre { border-color: #2b5a85; background: #f2f7fc; }
+.ap-excel-res { font-size: 13px; margin-bottom: 8px; }
+.ap-excel-res details { margin-top: 4px; }
+
+/* Buscador más corto y botón de reinicio */
+.ap-busq { flex: 0 1 460px; }
+.ap-btn-reinicio { background: #fff4e0; color: #8a5a00; border: 1px solid #f0c674; font-weight: 700; }
+.ap-btn-reinicio:hover { background: #ffe9c2; }
+.ap-btn-peligro { background: #c62828; color: #fff; border: 1px solid #c62828; font-weight: 700; }
+.ap-btn-peligro:hover { background: #a91f1f; }
+.ap-btn-peligro:disabled { opacity: .7; cursor: wait; }
+/* Ventana de confirmación */
+.ap-modal-fondo { position: fixed; inset: 0; background: rgba(15, 25, 40, .45); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.ap-modal { background: #fff; border-radius: 12px; padding: 20px 22px; width: min(440px, 92vw); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.ap-modal-tit { font-size: 17px; font-weight: 700; color: #17344f; margin-bottom: 8px; }
+.ap-modal-txt { font-size: 13.5px; line-height: 1.6; margin: 0; }
+.ap-modal-bot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.ap-tag-ST { background: #e2f1fb; color: #0b5d8f; }
