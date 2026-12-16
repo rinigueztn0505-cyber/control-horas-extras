@@ -82,7 +82,9 @@
         var cs = f.cluster && (f.cluster.clusterState || f.cluster.state);
         if (cs && !/service|normal|ok/i.test(cs)) f.alarmas.push({ tono: 'error', txt: 'Cluster: ' + cs });
       }
-      var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : null;
+      var R1 = window.R1_DATOS;
+      var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS
+        : marca === 'Ruckus' && nombre === 'Ruckus One' && R1 ? { generadoEn: R1.generadoEn, controladoras: [{ nombre: 'Ruckus One', ip: 'nube', error: R1.error, respuestaMs: R1.respuestaMs, aps: R1.aps }] } : null;
       var HC = FUENTE && (FUENTE.controladoras || []).filter(function (c) { return c.nombre === nombre; })[0];
       if (HC) {
         var edadH = (Date.now() - new Date(String(FUENTE.generadoEn).replace(' ', 'T'))) / 60000;
@@ -335,7 +337,7 @@
 
   // Vuelve a leer los archivos de datos sin recargar la página
   function recargarDatos(listo) {
-    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js'];
+    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js', 'r1-datos.local.js'];
     var n = pendientes.length;
     pendientes.forEach(function (f) {
       var s = document.createElement('script');

@@ -43,6 +43,7 @@
     { texto: 'Inspecciones', icono: '📋' },
 
     { seccion: 'Infraestructura' },
+    { texto: 'Resumen general', icono: '📊', vista: 'resumen-general' },
     { texto: 'Clientes', icono: '🏢', vista: 'clientes-buscar' },
     { texto: 'Controladoras', icono: '🖥️', vista: 'ctrl-panel' },
     { texto: 'Puntos de Acceso', icono: '📶', vista: 'aps-buscar' },
