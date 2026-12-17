@@ -580,3 +580,19 @@ button.rs-kpi[data-rs-estado]:hover { border-color: #2b5a85; }
 .rs-de { color: #5b6f84; font-size: 12.5px; text-align: right; }
 @media (max-width: 1100px) { .rs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rs-fila { grid-template-columns: minmax(0, 1fr); } }
 .ap-tag-V { background: #fdeee2; color: #9a4a12; }
+
+/* Controladoras: principal / respaldo y ubicación física */
+.ct-nodo { margin-top: 3px; }
+.ct-rol { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; margin-right: 2px; }
+.ct-rol-principal { background: #e3f5ea; color: #1d7a45; }
+.ct-rol-respaldo { background: #eceff3; color: #5b6b7c; }
+.ct-ubic { margin-top: 12px; }
+.ct-ubic-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ct-ubic-top h4 { margin: 0; }
+.ct-ubic-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ct-ubic-t th { text-align: left; font-weight: 600; color: #6b7c8f; padding: 4px 6px; border-bottom: 1px solid #e3e8ee; }
+.ct-ubic-t td { padding: 5px 6px; border-bottom: 1px solid #f0f2f5; }
+.ct-ubic-t input, .ct-ubic-t select, .ct-ubic-notas input { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #cfd8e3; border-radius: 6px; font: inherit; font-size: 13px; }
+.ct-ubic-notas { margin-top: 8px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.ct-ubic-notas input { flex: 1; }
+.ct-ubic-msg { margin-top: 6px; font-size: 12px; color: #b26a00; }

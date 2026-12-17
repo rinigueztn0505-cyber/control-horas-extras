@@ -28,7 +28,8 @@
     { k: 'licencias', t: 'Licencias' }, { k: 'alarmas', t: 'Alarmas' }, { k: 'modelo', t: 'Modelo' },
     { k: 'tipo', t: 'Tipo' }, { k: 'mac', t: 'MAC' }, { k: 'serie', t: 'Serie' }, { k: 'firmware', t: 'Firmware' }
   ];
-  var DEFECTO = ['nombre', 'estado', 'ipPrivada', 'ipPublica', 'ha', 'ping', 'aps', 'licencias', 'alarmas'];
+  // Las alarmas se ven en la ficha de abajo (en la tabla eran demasiada información); se pueden volver a activar con el engrane
+  var DEFECTO = ['nombre', 'estado', 'ipPrivada', 'ipPublica', 'ha', 'ping', 'aps', 'licencias'];
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -40,10 +41,16 @@
   }
   function guardar(clave, v) { try { localStorage.setItem(clave, JSON.stringify(v)); } catch (e) {} }
   function guion(v) { return v === '' || v == null ? '<span class="iv-muted">—</span>' : esc(v); }
+  // Punto junto al nombre: verde operativa, gris sin conectar (aún no integrada), rojo conectada que dejó de responder
+  var TXT_PUNTO = { enlinea: 'Operativa', lento: 'Operativa (responde lento)', sinrespuesta: 'Dejó de responder', sinconectar: 'Sin conectar (aún no integrada)' };
+  function colorEstado(f) {
+    return f.estado === 'sinrespuesta' ? '#d64545' : (f.estado === 'enlinea' || f.estado === 'lento') ? '#22a85a' : '#b8c0ca';
+  }
   function color(m) { return window.AP_COLOR ? window.AP_COLOR(m) : '#5b7a99'; }
 
   var alias = leer('ctrl-alias', {});
   var cfg = leer('ctrl-config', { cols: DEFECTO.slice() });
+  if (!cfg.v2) { cfg.cols = (cfg.cols || DEFECTO.slice()).filter(function (k) { return k !== 'alarmas'; }); cfg.v2 = 1; guardar('ctrl-config', cfg); }
   var S = { q: '', sel: null, editando: null };
 
   /* ---------- Armar la lista de controladoras ---------- */
@@ -110,7 +117,28 @@
         else if (edadH > 15) f.alarmas.push({ tono: 'error', txt: 'Sin datos de la controladora hace ' + Math.round(edadH) + ' min' });
         var poe = (HC.aps || []).filter(function (a) { return a.motivo === 'Energía PoE insuficiente'; }).length;
         if (poe) f.alarmas.push({ tono: 'alerta', txt: poe + ' APs con PoE insuficiente' });
+        if (HC.ip === 'nube') f.esNube = true;
+        var K = HC.caja;
+        if (K) {
+          f.modelo = f.modelo || K.modelo || ''; f.firmware = K.version || f.firmware; f.serie = K.serie || f.serie;
+          f.uptimeSeg = K.uptimeSeg; f.cpu = K.cpu; f.mem = K.memoria; f.ha = K.ha; f.hostname = K.hostname;
+          f.alarmasAps = K.alarmasAps || [];
+          if (K.licencias && K.licencias.total) {
+            f.licTotal = K.licencias.total; f.licUsadas = K.licencias.usadas; f.licLibres = f.licTotal - f.licUsadas;
+            if (f.licLibres < 0) f.alarmas.push({ tono: 'error', txt: 'Faltan ' + (-f.licLibres) + ' licencias' });
+            else if (f.licLibres / f.licTotal < 0.05) f.alarmas.push({ tono: 'alerta', txt: 'Quedan pocas licencias (' + f.licLibres + ')' });
+          }
+          f.alarmasAps.forEach(function (a) {
+            f.alarmas.push({ tono: /critical|major/i.test(a.nivel) ? 'error' : 'alerta', txt: a.tipo + ': ' + a.cantidad + ' AP' + (a.cantidad === 1 ? '' : 's') });
+          });
+          (K.alarmas || []).forEach(function (a) {
+            f.alarmas.push({ tono: /critical|major/i.test(a.nivel) ? 'error' : 'alerta', txt: (a.fecha ? a.fecha.slice(5, 16) + ' · ' : '') + a.texto });
+          });
+          if (f.cpu != null && f.cpu >= 85) f.alarmas.push({ tono: 'alerta', txt: 'CPU alta: ' + f.cpu + ' %' });
+          if (f.mem != null && f.mem >= 85) f.alarmas.push({ tono: 'alerta', txt: 'Memoria alta: ' + f.mem + ' %' });
+        }
       }
+      if (/^(Meraki|Grandstream|Aruba)$/.test(marca) || nombre === 'Ruckus One') f.esNube = true;
       if (marca === 'Meraki') {
         // Meraki es UNA controladora en la nube; sus organizaciones van dentro de la ficha
         var propia = window.MERAKI_ORG_PROPIA || 'RADIOENLACE';
@@ -196,7 +224,7 @@
             '<button type="button" class="ct-ok" data-guardar="' + esc(f.id) + '" title="Guardar">✔</button>' +
             '<button type="button" class="ct-no" data-cancelar="1" title="Cancelar">✖</button></span>';
         }
-        return '<span class="ct-nom"><i style="background:' + color(f.marca) + '"></i><b>' + esc(f.nombre) + '</b>' +
+        return '<span class="ct-nom"><i style="background:' + colorEstado(f) + '" title="' + esc(TXT_PUNTO[f.estado] || 'Sin conectar') + '"></i><b>' + esc(f.nombre) + '</b>' +
           (f.nombre !== f.nombreOriginal ? '<small class="iv-muted"> (' + esc(f.marca === f.nombreOriginal ? f.marca : f.marca + ' ' + f.nombreOriginal) + ')</small>'
             : '<small class="iv-muted"> ' + esc(f.marca === f.nombreOriginal ? 'nube' : (window.AP_NOMBRE_MARCA ? window.AP_NOMBRE_MARCA(f.marca) : f.marca)) + '</small>') +
           (f.vivo ? ' <span class="iv-vivo">● en vivo</span>' : '') +
@@ -204,7 +232,8 @@
       case 'estado': return estadoHtml(f);
       case 'ha':
         if (f.cluster) return esc(textoCluster(f));
-        return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
+        if (f.ha) return '<span title="' + esc(f.ha.par ? 'Par: ' + f.ha.par : '') + '">' + esc([f.ha.rol, f.ha.estado].filter(Boolean).join(' · ') || '—') + '</span>';
+        return f.tipo === 'Nube' || f.esNube ? '<span class="iv-muted">—</span>' : pendiente();
       case 'ping':
         if (f.respuestaMs != null) return '<span title="Tiempo de respuesta de la nube">' + num(f.respuestaMs) + ' ms</span>';
         return f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente();
@@ -291,15 +320,27 @@
       '</div>' +
       '<div class="ct-f-grid">' +
         '<div class="ct-f-caja"><h4>Datos de la caja</h4>' +
+          (f.hostname ? '<div>Nombre: ' + esc(f.hostname) + '</div>' : '') +
           '<div>IP privada: ' + guion(f.ipPrivada) + '</div><div>IP pública: ' + guion(f.ipPublica) + '</div>' +
           '<div>MAC: ' + guion(f.mac) + '</div><div>Serie: ' + guion(f.serie) + '</div><div>Firmware: ' + guion(f.firmware) + '</div>' +
-          '<div>Último reinicio: ' + (f.nodos && f.nodos[0] && f.nodos[0].uptimeSeg != null ? esc(haceTiempo(f.nodos[0].uptimeSeg)) : (f.tipo === 'Nube' ? '<span class="iv-muted">—</span>' : pendiente())) + '</div></div>' +
+          '<div>Último reinicio: ' + (f.uptimeSeg != null ? esc(haceTiempo(f.uptimeSeg)) : f.nodos && f.nodos[0] && f.nodos[0].uptimeSeg != null ? esc(haceTiempo(f.nodos[0].uptimeSeg)) : (f.tipo === 'Nube' || f.esNube ? '<span class="iv-muted">—</span>' : pendiente())) + '</div></div>' +
         '<div class="ct-f-caja"><h4>Alta disponibilidad</h4>' +
           (f.tipo === 'Nube' ? '<div class="iv-muted">No aplica (nube)</div>'
+            : f.esNube ? '<div class="iv-muted">No aplica (nube)</div>'
             : f.cluster
-              ? '<div>Estado del cluster: <b>' + esc(textoCluster(f)) + '</b></div><div>Nodos: ' + (f.nodos || []).map(function (n) {
-                  return esc(n.nombre || '—') + (n.ip ? ' (' + esc(n.ip) + ')' : '');
-                }).join(', ') + '</div>' + (f.haPar ? '<div>Par: ' + guion(f.haPar) + '</div>' : '')
+              ? '<div>Estado del cluster: <b>' + esc(textoCluster(f)) + '</b></div>' + (f.nodos || []).map(function (n) {
+                  var rol = /princ|primar|master/i.test(n.nombre || '') ? 'Principal' : /resp|backup|secund/i.test(n.nombre || '') ? 'Respaldo' : '';
+                  return '<div class="ct-nodo">' + (rol ? '<span class="ct-rol ct-rol-' + rol.toLowerCase() + '">' + rol + '</span> ' : '') +
+                    esc(n.nombre || '—') + (n.ip ? ' (' + esc(n.ip) + ')' : '') +
+                    (n.uptimeSeg != null ? ' · <span class="iv-muted">reinicio ' + esc(haceTiempo(n.uptimeSeg)) + '</span>' : '') + '</div>';
+                }).join('') + (f.haPar ? '<div>Par: ' + guion(f.haPar) + '</div>' : '')
+            : f.ha
+              ? (f.ha.estado ? '<div>Estado: <b>' + esc(f.ha.estado) + '</b></div>' : '') +
+                '<div class="ct-nodo">' + (f.ha.rol ? '<span class="ct-rol ct-rol-' + (f.ha.rol === 'Principal' ? 'principal' : 'respaldo') + '">' + esc(f.ha.rol) + '</span> ' : '') +
+                  'Esta caja' + (f.ipPrivada ? ' (' + esc(f.ipPrivada) + ')' : '') + '</div>' +
+                (f.ha.vip ? '<div class="iv-muted">IP virtual (VRRP): ' + esc(f.ha.vip) + (f.ha.interfaz ? ' · ' + esc(f.ha.interfaz) : '') + '</div>' : '') +
+                (f.ha.par ? '<div class="ct-nodo"><span class="ct-rol ct-rol-' + (f.ha.rol === 'Principal' ? 'respaldo' : 'principal') + '">' +
+                  (f.ha.rol === 'Principal' ? 'Respaldo' : f.ha.rol === 'Respaldo' ? 'Principal' : 'Par') + '</span> ' + esc(f.ha.par) + '</div>' : '')
               : '<div>Par: ' + guion(f.haPar) + '</div><div>Principal / backup activo: ' + pendiente() + '</div><div>Balanceo / sincronización: ' + pendiente() + '</div>') + '</div>' +
         '<div class="ct-f-caja"><h4>Licencias de AP</h4>' + lic + '</div>' +
       '</div>' +
@@ -308,10 +349,73 @@
           ? f.alarmas.map(function (a) { return '<div class="ct-al-linea ct-al-' + a.tono + '">● ' + esc(a.txt) + '</div>'; }).join('')
           : (f.vivo ? '<div class="iv-muted">Sin alarmas</div>' : '<div class="iv-muted">Ventiladores, fuentes, temperatura y ping: se llenan con el colector.</div>')) + '</div>' +
         '<div class="ct-f-borde"><h4>Salud</h4>' + (f.tipo === 'Nube' ? '<div class="iv-muted">Administrada por el fabricante (nube)</div>'
-          : f.respuestaMs != null ? '<div>Respuesta de la API: ' + num(f.respuestaMs) + ' ms</div><div>CPU · Memoria · Temperatura: ' + pendiente() + '</div>'
+          : f.respuestaMs != null ? '<div>Respuesta: ' + num(f.respuestaMs) + ' ms</div><div>CPU · Memoria: ' +
+              (f.cpu != null || f.mem != null ? esc((f.cpu != null ? f.cpu + ' %' : '—') + ' · ' + (f.mem != null ? f.mem + ' %' : '—')) : pendiente()) + '</div>'
           : '<div>CPU · Memoria · Temperatura · Ping: ' + pendiente() + '</div>') +
           (f.notas ? '<div class="ct-notas">📝 ' + esc(f.notas) + '</div>' : '') + '</div>' +
-      '</div></div>';
+      '</div>' + (f.esNube || f.tipo === 'Nube' ? '' : tarjetaUbicacion(f)) + '</div>';
+  }
+
+  // ---------------------------------------------------------------- Ubicación física (se guarda con acciones.py)
+  var CAMPOS_UBIC = [['datacenter', 'Datacenter'], ['fila', 'Fila'], ['rack', 'Rack'], ['u', 'U'], ['nexus', 'Puerto Nexus']];
+  function ubicaciones() {
+    var u = window.UBICACIONES || {};
+    var loc = leer('ctrl-ubic', {});
+    Object.keys(loc).forEach(function (k) { if (!u[k]) u[k] = loc[k]; });
+    return u;
+  }
+  function tarjetaUbicacion(f) {
+    var u = ubicaciones()[f.id] || {}, editando = S.ubicEdit === f.id;
+    var fila = function (caja, titulo) {
+      var d = u[caja] || {};
+      return '<tr><td>' + titulo + '</td>' + CAMPOS_UBIC.map(function (c) {
+        if (!editando) return '<td>' + guion(d[c[0]]) + '</td>';
+        if (c[0] === 'datacenter') return '<td><select data-ub="' + caja + '.datacenter"><option value=""></option>' +
+          ['GYE', 'UIO'].map(function (o) { return '<option' + (d.datacenter === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td>';
+        return '<td><input data-ub="' + caja + '.' + c[0] + '" value="' + esc(d[c[0]] || '') + '" maxlength="60"></td>';
+      }).join('') + '</tr>';
+    };
+    return '<div class="ct-f-borde ct-ubic"><div class="ct-ubic-top"><h4>Ubicación física</h4>' +
+      (editando ? '<span><button type="button" class="iv-btn iv-btn-sec" data-ubic-cancelar="1">Cancelar</button> ' +
+          '<button type="button" class="iv-btn" data-ubic-guardar="' + esc(f.id) + '">Guardar</button></span>'
+        : '<button type="button" class="iv-btn iv-btn-sec" data-ubic-editar="' + esc(f.id) + '">✏️ Editar</button>') + '</div>' +
+      '<table class="ct-ubic-t"><thead><tr><th>Caja</th>' + CAMPOS_UBIC.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr></thead>' +
+      '<tbody>' + fila('principal', 'Principal') + fila('respaldo', 'Respaldo') + '</tbody></table>' +
+      (editando ? '<div class="ct-ubic-notas">Notas: <input data-ub="notas" value="' + esc(u.notas || '') + '" maxlength="300"></div>'
+        : u.notas ? '<div class="iv-muted ct-ubic-notas">Notas: ' + esc(u.notas) + '</div>' : '') +
+      (S.ubicMsg ? '<div class="ct-ubic-msg">' + esc(S.ubicMsg) + '</div>' : '') + '</div>';
+  }
+  function cargarScript(nombre, listo) {
+    var s = document.createElement('script');
+    s.src = nombre + '?t=' + Date.now();
+    s.onload = s.onerror = function () { s.remove(); if (listo) listo(); };
+    document.head.appendChild(s);
+  }
+  function guardarUbicacion(cont, id, listo) {
+    var datos = { id: id, principal: {}, respaldo: {}, notas: '' };
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-ub]'), function (el) {
+      var p = el.getAttribute('data-ub').split('.');
+      if (p.length === 1) datos[p[0]] = el.value.trim(); else datos[p[0]][p[1]] = el.value.trim();
+    });
+    function soloLocal(motivo) {
+      var loc = leer('ctrl-ubic', {}); loc[id] = datos; guardar('ctrl-ubic', loc);
+      window.UBICACIONES = window.UBICACIONES || {}; window.UBICACIONES[id] = datos;
+      listo('Guardado solo en este navegador (' + motivo + '). Abre acciones.py para guardarlo en el equipo.');
+    }
+    cargarScript('acciones.local.js', function () {
+      var A = window.ACCIONES;
+      if (!A || !A.url) return soloLocal('acciones.py no está abierto');
+      datos.token = A.token;
+      fetch(A.url + '/ubicacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) return soloLocal(r.error || 'error');
+          window.UBICACIONES = r.ubicaciones;
+          var loc = leer('ctrl-ubic', {}); delete loc[id]; guardar('ctrl-ubic', loc);
+          listo('');
+        })
+        .catch(function () { soloLocal('acciones.py no responde'); });
+    });
   }
 
   function textoCluster(f) {
@@ -427,6 +531,14 @@
 
     cont.addEventListener('click', function (e) {
       var t;
+      if ((t = e.target.closest('[data-ubic-editar]'))) { S.ubicEdit = t.getAttribute('data-ubic-editar'); S.ubicMsg = ''; pintar(); return; }
+      if (e.target.closest('[data-ubic-cancelar]')) { S.ubicEdit = null; S.ubicMsg = ''; pintar(); return; }
+      if ((t = e.target.closest('[data-ubic-guardar]'))) {
+        t.disabled = true; t.textContent = 'Guardando…';
+        guardarUbicacion(cont, t.getAttribute('data-ubic-guardar'), function (msg) { S.ubicEdit = null; S.ubicMsg = msg; pintar(); });
+        return;
+      }
+      if (e.target.closest('.ct-ubic input, .ct-ubic select')) return;
       if ((t = e.target.closest('[data-editar]'))) { S.editando = t.getAttribute('data-editar'); S.sel = S.editando; pintar(); return; }
       if ((t = e.target.closest('[data-guardar]'))) { guardarAlias(t.getAttribute('data-guardar'), ($('#ct-alias') || {}).value); return; }
       if (e.target.closest('[data-cancelar]')) { S.editando = null; pintar(); return; }
@@ -441,7 +553,7 @@
         if (window.APS_IR) window.APS_IR(p[0], p.slice(1).join('|') || '');
         return;
       }
-      if (e.target.id === 'ct-aj-reset') { cfg = { cols: DEFECTO.slice() }; guardar('ctrl-config', cfg); ajustes = false; pintar(); return; }
+      if (e.target.id === 'ct-aj-reset') { cfg = { cols: DEFECTO.slice(), v2: 1 }; guardar('ctrl-config', cfg); ajustes = false; pintar(); return; }
       if (e.target.id === 'ct-aj-ok') {
         var marcadas = Array.prototype.map.call(cont.querySelectorAll('.ap-aj-cols input:checked'), function (i) { return i.value; });
         var nuevo = cfg.cols.filter(function (k) { return marcadas.indexOf(k) !== -1; });
@@ -451,6 +563,7 @@
       }
       if ((t = e.target.closest('tr[data-sel]')) && !e.target.closest('a, button, input')) {
         S.sel = S.sel === t.getAttribute('data-sel') ? null : t.getAttribute('data-sel');
+        S.ubicEdit = null; S.ubicMsg = '';
         pintar();
         if (S.sel) { var fi = $('#ct-ficha'); if (fi && fi.scrollIntoView) fi.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       }
@@ -458,11 +571,12 @@
 
     cont._ctPintar = pintar;
     pintar();
+    cargarScript('ubicaciones.local.js', function () { if (!S.ubicEdit) pintar(); });
   };
 
   // Se refresca solo cuando llegan datos nuevos de Meraki
   window.addEventListener('meraki-actualizado', function () {
     var cont = document.querySelector('.sb-vista:not([hidden])');
-    if (cont && cont._ctPintar && !S.editando) cont._ctPintar();
+    if (cont && cont._ctPintar && !S.editando && !S.ubicEdit) cont._ctPintar();
   });
 })();

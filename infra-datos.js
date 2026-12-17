@@ -9,7 +9,7 @@
 window.INFRA_DATOS = {
   // Datos de cada marca: color para gráficos y enlace a su consola web.
   marcas: {
-    'Huawei':            { color: '#c7000b', consola: '' },
+    'Huawei':            { color: '#5b6b7c', consola: '' },
     'Ruckus SmartZone':  { color: '#f28c00', consola: '' },
     'Ruckus One':        { color: '#ffa733', consola: 'https://ruckus.cloud' },
     'Cisco':             { color: '#049fd9', consola: '' },

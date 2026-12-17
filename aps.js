@@ -29,7 +29,7 @@
   window.AP_NOMBRE_MARCA = nombreMarca;
 
   var COLOR_MARCA = {
-    'Huawei': '#c7000b', 'Meraki': '#67b346', 'Ruckus': '#f28c00', 'Cisco': '#049fd9', 'Aruba': '#ff8300',
+    'Huawei': '#5b6b7c', 'Meraki': '#67b346', 'Ruckus': '#f28c00', 'Cisco': '#049fd9', 'Aruba': '#ff8300',
     'Grandstream': '#0072bc', 'Omada': '#2bb3a6', 'WLC de cliente': '#7f8c8d'
   };
 
