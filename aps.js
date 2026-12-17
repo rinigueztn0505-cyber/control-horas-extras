@@ -18,7 +18,6 @@
     ['Ruckus', ['SZ 2', 'Ruckus One', 'Virtual']],
     ['Cisco', ['107', '133']],
     ['Aruba', []],
-    ['TP-Link', []],
     ['Grandstream', []],
     ['Omada', []],
     ['WLC de cliente', ['UG', 'Ecotec']]
@@ -26,7 +25,7 @@
 
   var COLOR_MARCA = {
     'Huawei': '#c7000b', 'Meraki': '#67b346', 'Ruckus': '#f28c00', 'Cisco': '#049fd9', 'Aruba': '#ff8300',
-    'TP-Link': '#4acbd6', 'Grandstream': '#0072bc', 'Omada': '#2bb3a6', 'WLC de cliente': '#7f8c8d'
+    'Grandstream': '#0072bc', 'Omada': '#2bb3a6', 'WLC de cliente': '#7f8c8d'
   };
 
   /* ---------- Utilidades ---------- */
@@ -61,7 +60,7 @@
     var p = partesNombre(nombre);
     return p.aux
       ? '<strong>' + esc(p.login) + '</strong><span class="ap-aux">_' + esc(p.aux) + '</span>' +
-        (p.ubic ? '<br><small class="iv-muted">📍 ' + esc(p.ubic) + '</small>' : '<br><small class="ap-sinubic">Sin ubicación</small>')
+        (p.ubic ? '<br><small class="iv-muted">' + esc(p.ubic) + '</small>' : '<br><small class="ap-sinubic">Sin ubicación</small>')
       : '<strong>' + esc(nombre || '—') + '</strong>';
   }
   function badge(def, e, motivo) {
@@ -164,8 +163,8 @@
 
   /* Los datos se calculan una sola vez y se reutilizan hasta que llegue un archivo nuevo
      (con miles de APs y usuarios, recalcular en cada clic ponía lenta la página). */
-  var FUENTES_AP = ['MERAKI_DATOS', 'MERAKI_CLIENTES', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'R1_CLIENTES', 'GWN_DATOS', 'GWN_CLIENTES', 'MERAKI_SWITCHES'];
-  var FUENTES_CL = ['MERAKI_CLIENTES', 'SZ_CLIENTES', 'SZ_DATOS', 'HW_CLIENTES', 'HW_DATOS', 'CISCO_CLIENTES', 'CISCO_DATOS', 'R1_CLIENTES', 'R1_DATOS', 'GWN_CLIENTES', 'GWN_DATOS'];
+  var FUENTES_AP = ['MERAKI_DATOS', 'MERAKI_CLIENTES', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'R1_CLIENTES', 'GWN_DATOS', 'GWN_CLIENTES', 'OMADA_DATOS', 'OMADA_CLIENTES', 'MERAKI_SWITCHES'];
+  var FUENTES_CL = ['MERAKI_CLIENTES', 'SZ_CLIENTES', 'SZ_DATOS', 'HW_CLIENTES', 'HW_DATOS', 'CISCO_CLIENTES', 'CISCO_DATOS', 'R1_CLIENTES', 'R1_DATOS', 'GWN_CLIENTES', 'GWN_DATOS', 'OMADA_CLIENTES', 'OMADA_DATOS'];
   function memo(fuentes, calcular) {
     var antes = null, valor = null;
     return function () {
@@ -187,7 +186,7 @@
     return m;
   });
   // La serie interna (hw:…, rk:…, sw:…) es solo una clave: no se muestra
-  function serieVisible(v) { return v && !/^(hw|rk|sw|gw|cs|r1):/.test(String(v)) ? v : ''; }
+  function serieVisible(v) { return v && !/^(hw|rk|sw|gw|cs|r1|om):/.test(String(v)) ? v : ''; }
 
   function calcularAps() {
     var lista = [];
@@ -223,22 +222,24 @@
         });
       });
     }
-    var GW = window.GWN_DATOS;
-    if (GW && GW.aps) {
+    // Grandstream (GDMS) y Omada (TP-Link) entregan el mismo formato: APs por red/sitio
+    [['GWN_DATOS', 'GWN_CLIENTES', 'Grandstream', 'GDMS Networking', 'gw'], ['OMADA_DATOS', 'OMADA_CLIENTES', 'Omada', 'Omada', 'om']].forEach(function (nb) {
+      var GW = window[nb[0]];
+      if (!GW || !GW.aps) return;
       var gwPorAp = {};
-      ((window.GWN_CLIENTES && window.GWN_CLIENTES.clientes) || []).forEach(function (c) { var k = soloHex(c.apMac); if (k) gwPorAp[k] = (gwPorAp[k] || 0) + 1; });
+      ((window[nb[1]] && window[nb[1]].clientes) || []).forEach(function (c) { var k = soloHex(c.apMac); if (k) gwPorAp[k] = (gwPorAp[k] || 0) + 1; });
       GW.aps.forEach(function (a) {
         var p = partesNombre(a.nombre || '');
         lista.push({
-          marca: 'Grandstream', controladora: GW.controladora || 'GDMS Networking', grupo: a.red || 'Sin red', vivo: true,
+          marca: nb[2], controladora: GW.controladora || nb[3], grupo: a.red || 'Sin red', vivo: true,
           _r: [['red', a.red || 'Sin red']], nombre: a.nombre || a.mac, ubic: p.ubic || a.notas || '', mac: a.mac || '', ip: a.ip || '',
           gps: a.gps || null, gwn: a,
-          modelo: a.modelo || '', version: a.version || '', serial: a.serie || 'gw:' + soloHex(a.mac), estado: a.estado, motivo: '',
+          modelo: a.modelo || '', version: a.version || '', serial: a.serie || nb[4] + ':' + soloHex(a.mac), estado: a.estado, motivo: a.motivo || '',
           clientes: a.clientes != null ? Number(a.clientes) : (gwPorAp[soloHex(a.mac)] || null), etiquetas: '', uptimeSeg: a.uptimeSeg,
           ultimo: fechaLocal(GW.generadoEn), ultimoOrden: GW.generadoEn || ''
         });
       });
-    }
+    });
     var R1 = window.R1_DATOS;
     if (R1 && R1.aps) {
       var r1PorAp = {};
@@ -296,22 +297,23 @@
 
   function calcularClientes() {
     var lista = [];
-    var GWC = window.GWN_CLIENTES, GWD = window.GWN_DATOS;
-    if (GWC && GWC.clientes) {
+    [['GWN_DATOS', 'GWN_CLIENTES', 'Grandstream', 'GDMS Networking', 'gw'], ['OMADA_DATOS', 'OMADA_CLIENTES', 'Omada', 'Omada', 'om']].forEach(function (nb) {
+      var GWC = window[nb[1]], GWD = window[nb[0]];
+      if (!GWC || !GWC.clientes) return;
       var apGw = {};
       ((GWD && GWD.aps) || []).forEach(function (a) { apGw[soloHex(a.mac)] = a; });
       GWC.clientes.forEach(function (c) {
         var suAp = apGw[soloHex(c.apMac)] || {};
         lista.push(conRuta({
-          marca: 'Grandstream', controladora: (GWD && GWD.controladora) || 'GDMS Networking', grupo: c.red || 'Sin red', vivo: true,
+          marca: nb[2], controladora: (GWD && GWD.controladora) || nb[3], grupo: c.red || 'Sin red', vivo: true,
           nombre: c.nombre || '', mac: c.mac || '', ip: c.ip || '', usuario: '', so: c.so || '', fabricante: '',
-          ap: suAp.nombre || c.ap || '', apSerial: suAp.serie || (suAp.mac ? 'gw:' + soloHex(suAp.mac) : ''), apMac: c.apMac || '',
+          ap: suAp.nombre || c.ap || '', apSerial: suAp.serie || (suAp.mac ? nb[4] + ':' + soloHex(suAp.mac) : ''), apMac: c.apMac || '',
           ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: null,
           estado: 'online', senal: c.senal == null ? '' : c.senal + ' dBm', canal: '',
           desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: '', ultimoOrden: ''
         }, [['red', c.red || 'Sin red']]));
       });
-    }
+    });
     var R1C = window.R1_CLIENTES, R1D = window.R1_DATOS;
     if (R1C && R1C.clientes) {
       var apR1 = {};
@@ -991,7 +993,7 @@
     var archivos = ['meraki-datos.local.js', 'meraki-clientes.local.js', 'meraki-radios.local.js', 'meraki-switches.local.js',
       'sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
       'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js',
-      'gwn-datos.local.js', 'gwn-clientes.local.js'];
+      'gwn-datos.local.js', 'gwn-clientes.local.js', 'omada-datos.local.js', 'omada-clientes.local.js'];
     var n = archivos.length;
     archivos.forEach(function (f) {
       var s = document.createElement('script');
@@ -1298,7 +1300,7 @@
   }
 
   /* ================= Reinicio de AP (lo ejecuta acciones.py en esta máquina) ================= */
-  var REINICIABLES = { Meraki: 1, Ruckus: 1, Huawei: 1 };
+  var REINICIABLES = { Meraki: 1, Ruckus: 1, Huawei: 1, Omada: 1 };
   function apSeleccionado(def) {
     var D = def.S.detalle;
     if (!D || D.tipo !== 'ap') return null;
@@ -1353,7 +1355,7 @@
       fetch(A.url + '/reiniciar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: A.token, marca: ap.marca, controladora: ap.controladora, nombre: ap.nombre,
-          mac: ap.mac, serial: serieVisible(ap.serial), hwId: ap.hwId || null, usuarios: cont._reinN })
+          mac: ap.mac, serial: serieVisible(ap.serial), hwId: ap.hwId || null, sitio: (ap.gwn && ap.gwn.redId) || null, usuarios: cont._reinN })
       }).then(function (r) { return r.json(); })
         .then(function (r) { fin(!!r.ok, r.ok ? r.mensaje : r.error); })
         .catch(function () { fin(false, 'El programa de acciones no responde. Revisa que esté corriendo: python acciones.py'); });
@@ -1442,12 +1444,12 @@
     var p = partesNombre(ap.nombre);
     var fa = fallasAp(ap, I.cls);
     cont._detUsuarios = I.cls; cont._detNombre = ap.nombre;
-    var gen = ((ap.r1 ? window.R1_DATOS : ap.marca === 'Grandstream' ? window.GWN_DATOS : ap.marca === 'Ruckus' ? window.SZ_DATOS : ap.marca === 'Huawei' ? window.HW_DATOS : ap.marca === 'Cisco' && !ap.porSwitch ? window.CISCO_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
+    var gen = ((ap.r1 ? window.R1_DATOS : ap.marca === 'Grandstream' ? window.GWN_DATOS : ap.marca === 'Omada' ? window.OMADA_DATOS : ap.marca === 'Ruckus' ? window.SZ_DATOS : ap.marca === 'Huawei' ? window.HW_DATOS : ap.marca === 'Cisco' && !ap.porSwitch ? window.CISCO_DATOS : window.MERAKI_DATOS) || {}).generadoEn;
 
     var tabs = [['general', 'General'], ['usuarios', 'Usuarios (' + num(I.conectados.length) + ')'], ['radios', 'Radios y RF'],
       ['switch', 'Switch y errores'], ['eventos', 'Eventos']];
     var cab = '<div class="dt-cab"><span class="dt-ico">📶</span><b class="dt-nom">' + esc(p.aux ? p.login + '_' + p.aux : ap.nombre) + '</b>' +
-      (p.ubic ? '<span class="apf-ubic">📍 ' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado, ap.motivo) +
+      (p.ubic ? '<span class="apf-ubic">' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado, ap.motivo) +
       '<span class="iv-muted">' + esc(ap.marca + ' · ' + ap.controladora) + (gen ? ' · actualizado ' + esc(String(gen).slice(11, 16) || gen) : '') + '</span><span class="ap-esp"></span>' +
       '<button type="button" class="iv-btn iv-btn-sec" data-recargar-det="1">⟳ Recargar</button>' +
       (ap.marca === 'Meraki' ? '<a class="iv-btn iv-btn-sec" href="https://dashboard.meraki.com" target="_blank" rel="noopener">Abrir Meraki ↗</a>' : '') +
@@ -1470,7 +1472,8 @@
         (ap.marca === 'Huawei' ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('ID en la AC', esc(ap.hwId)) : '') +
         (ap.gwn ? fila('Encendido hace', ap.gwn.uptimeSeg != null ? duracion(ap.gwn.uptimeSeg) : '') + fila('IP pública', esc(ap.gwn.ipPublica || '')) +
           fila('Canales', esc([ap.gwn.canal24 ? '2.4 GHz: ' + ap.gwn.canal24 : '', ap.gwn.canal5 ? '5 GHz: ' + ap.gwn.canal5 : ''].filter(Boolean).join(' · '))) +
-          fila('Consumo (GDMS)', esc(tamano(ap.gwn.kb) || '')) : '') +
+          fila(ap.marca === 'Omada' ? 'Consumo (Omada)' : 'Consumo (GDMS)', esc(tamano(ap.gwn.kb) || '')) +
+          fila('CPU / memoria', ap.gwn.cpu != null ? esc(ap.gwn.cpu + ' % · ' + (ap.gwn.memoria != null ? ap.gwn.memoria + ' %' : '—')) : '') : '') +
         (ap.cisco ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('Modo', esc(ap.cisco.modo || '')) +
           fila('Último reinicio por', esc(ap.cisco.motivoReinicio || '')) : '') +
         fila('Usuarios conectados', num(I.conectados.length)) + fila('Vistos última hora', num(I.cls.length)) +
@@ -1636,7 +1639,7 @@
         '<button type="button" class="iv-btn iv-btn-sec" data-volver="1">← Volver a ' + volver + '</button>' +
         '<div class="iv-card ct-ficha apf">' +
           '<div class="ct-f-top"><span class="ct-f-ico">📶</span><b class="ct-f-nom">' + esc(p.aux ? p.login + '_' + p.aux : ap.nombre) + '</b>' +
-            (p.ubic ? '<span class="apf-ubic">📍 ' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado) +
+            (p.ubic ? '<span class="apf-ubic">' + esc(p.ubic) + '</span>' : '') + badge(PANTALLAS['aps-buscar'], ap.estado) +
             '<span class="iv-muted">actualizado ' + esc(((ap.marca === 'Ruckus' ? window.SZ_DATOS : window.MERAKI_DATOS) || {}).generadoEn || '—') + '</span><span class="ap-esp"></span>' +
             '<button type="button" class="iv-btn iv-btn-sec" data-recargar-ap="1">⟳ Recargar</button>' +
             (ap.marca === 'Meraki' ? '<a class="iv-btn" href="https://dashboard.meraki.com" target="_blank" rel="noopener">Abrir Meraki ↗</a>' : '') + '</div>' +
@@ -1748,6 +1751,9 @@
     var GW = window.GWN_DATOS;
     if (GW) out.push({ marca: 'Grandstream', nombre: 'Grandstream GDMS', ctrl: GW.controladora || 'GDMS Networking',
       st: estadoFuente(GW.generadoEn, GW.error, GW.respuestaMs), extra: GW.redes ? GW.redes + ' redes' : '' });
+    var OM = window.OMADA_DATOS;
+    if (OM) out.push({ marca: 'Omada', nombre: 'Omada ' + (OM.controladora || ''), ctrl: OM.controladora || 'Omada',
+      st: estadoFuente(OM.generadoEn, OM.error, OM.respuestaMs), extra: OM.redes ? OM.redes + ' sitios' : '' });
     [['Huawei', window.HW_DATOS], ['Cisco', window.CISCO_DATOS]].forEach(function (x) {
       ((x[1] && x[1].controladoras) || []).forEach(function (c) {
         out.push({ marca: x[0], nombre: x[0] + ' ' + c.nombre, ctrl: c.nombre, st: estadoFuente(x[1].generadoEn, c.error, c.respuestaMs) });
@@ -1802,7 +1808,7 @@
     ESTRUCTURA.forEach(function (e) {
       (e[1].length ? e[1] : [e[0]]).forEach(function (c) { if (!nombresVivos[e[0] + '|' + c]) sinConectar++; });
     });
-    var gens = ['MERAKI_DATOS', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'GWN_DATOS'].map(function (f) { return (window[f] || {}).generadoEn; })
+    var gens = ['MERAKI_DATOS', 'SZ_DATOS', 'HW_DATOS', 'CISCO_DATOS', 'R1_DATOS', 'GWN_DATOS', 'OMADA_DATOS'].map(function (f) { return (window[f] || {}).generadoEn; })
       .filter(Boolean).sort();
     var ultima = gens.length ? String(gens[gens.length - 1]).slice(11, 16) : '—';
     var top = Object.keys(grupos).map(function (k) { return grupos[k]; }).filter(function (g) { return g.off > 0; })
@@ -1885,20 +1891,20 @@
   // SmartZone: se revisan sus archivos cada minuto
   var genSz = (window.SZ_DATOS || {}).generadoEn, genSzCl = (window.SZ_CLIENTES || {}).generadoEn;
   var genHw = (window.HW_DATOS || {}).generadoEn, genHwCl = (window.HW_CLIENTES || {}).generadoEn;
-  var genCs = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn,
-    genCsCl = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn;
+  var genCs = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn + (window.OMADA_DATOS || {}).generadoEn,
+    genCsCl = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn + (window.OMADA_CLIENTES || {}).generadoEn;
   setInterval(function () {
     ['sz-datos.local.js', 'sz-clientes.local.js', 'hw-datos.local.js', 'hw-clientes.local.js',
       'cisco-datos.local.js', 'cisco-clientes.local.js', 'r1-datos.local.js', 'r1-clientes.local.js',
-      'gwn-datos.local.js', 'gwn-clientes.local.js'].forEach(function (f) {
+      'gwn-datos.local.js', 'gwn-clientes.local.js', 'omada-datos.local.js', 'omada-clientes.local.js'].forEach(function (f) {
       var s = document.createElement('script');
       s.src = f + '?t=' + Date.now();
       s.onload = function () {
         s.remove();
         var g1 = (window.SZ_DATOS || {}).generadoEn, g2 = (window.SZ_CLIENTES || {}).generadoEn;
         var h1 = (window.HW_DATOS || {}).generadoEn, h2 = (window.HW_CLIENTES || {}).generadoEn;
-        var c1 = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn,
-          c2 = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn;
+        var c1 = String((window.CISCO_DATOS || {}).generadoEn) + (window.R1_DATOS || {}).generadoEn + (window.GWN_DATOS || {}).generadoEn + (window.OMADA_DATOS || {}).generadoEn,
+          c2 = String((window.CISCO_CLIENTES || {}).generadoEn) + (window.R1_CLIENTES || {}).generadoEn + (window.GWN_CLIENTES || {}).generadoEn + (window.OMADA_CLIENTES || {}).generadoEn;
         if (c1 !== genCs) { genCs = c1; genSz = null; }
         if (c2 !== genCsCl) { genCsCl = c2; genSzCl = null; }
         if (g1 !== genSz || h1 !== genHw) { genSz = g1; genHw = h1; refrescarSiAbierta('aps-buscar'); try { window.dispatchEvent(new Event('meraki-actualizado')); } catch (e) {} }
