@@ -7,64 +7,96 @@
 (function () {
   // Estructura del menú. Para agregar opciones, edita solo esta lista.
   // "accion": texto EXACTO del botón existente en la app que se debe pulsar.
+  var NOMBRE_PLATAFORMA = 'Plataforma Gestión Integral Radioenlace';
+  var SIGLA = 'GR';
   var MENU = [
-    { seccion: 'General' },
-    { texto: 'Inicio', icono: '🏠', accion: 'Panel' },
-    { texto: 'Directorio', icono: '📇' },
-
     { seccion: 'Administrativo' },
     { texto: 'Personal', icono: '👥' },
     { texto: 'Asistencia', icono: '🕒' },
+    // Horas Extras entra directo a su Panel; Registrar horas y Resumen mensual se ven adentro
+    { texto: 'Horas Extras', icono: '⏱️', accion: 'Panel' },
+    { texto: 'Vacaciones', icono: '📅' },
     {
-      texto: 'Horas extras', icono: '⏱️', abierto: true,
-      sub: [
-        { texto: 'Panel', accion: 'Panel' },
-        { texto: 'Registrar horas', accion: 'Registrar Horas' },
-        { texto: 'Resumen mensual', accion: 'Resumen Mensual' }
-      ]
-    },
-    { texto: 'Permisos y vacaciones', icono: '📅' },
-    {
-      texto: 'Activos y materiales', icono: '📦',
+      texto: 'Control de Activos', icono: '📦',
       sub: [
         { texto: 'Inventario' },
-        { texto: 'Actas de entrega' },
-        { texto: 'Justificación mensual' }
+        { texto: 'Actas de Entrega' },
+        { texto: 'Justificación Mensual' }
       ]
     },
-    { texto: 'EPP y herramientas', icono: '🦺' },
-    { texto: 'Cuadrillas y vehículos', icono: '🚐' },
-    { texto: 'Standby', icono: '📟' },
+    { texto: 'KPI', icono: '📈' },
+    { texto: 'Equipamiento', icono: '🧰' },
+    { texto: 'Planificación', icono: '🗓️' },
 
     { seccion: 'Operativo' },
     { texto: 'Mantenimiento', icono: '🔧' },
-    { texto: 'Soporte', icono: '🎧' },
-    { texto: 'Instalaciones', icono: '🛠️' },
-    { texto: 'Inspecciones', icono: '📋' },
-
-    { seccion: 'Infraestructura' },
-    { texto: 'Resumen general', icono: '📊', vista: 'resumen-general' },
-    { texto: 'Clientes', icono: '🏢', vista: 'clientes-buscar' },
-    { texto: 'Controladoras', icono: '🖥️', vista: 'ctrl-panel' },
-    { texto: 'Puntos de Acceso', icono: '📶', vista: 'aps-buscar' },
     {
-      texto: 'Herramientas técnicas', icono: '🧰',
+      texto: 'Soporte', icono: '🎧',
       sub: [
-        { texto: 'Accesos a consolas', vista: 'herr-accesos' },
-        { texto: 'Checklist de cambios', vista: 'herr-checklist' }
+        { texto: 'Acceso a Consolas', vista: 'herr-accesos' },
+        { texto: 'Checklist de Cambios', vista: 'herr-checklist' },
+        { texto: 'Troubleshooting' }
       ]
     },
+    { texto: 'Instalaciones', icono: '🛠️' },
+    { texto: 'Inspecciones', icono: '📋' },
+    { texto: 'Proyectos', icono: '💼' },
 
-    { seccion: 'Reportes y análisis' },
-    { texto: 'Usuarios por día', icono: '👥', vista: 'rep-usuarios-dia' },
-    { texto: 'Análisis de usuario', icono: '🔍', vista: 'rep-analisis-usuario' },
-    { texto: 'Reporte mensual', icono: '📊', vista: 'rep-mensual' },
-    { texto: 'Uso por zonas', icono: '🗺️', vista: 'rep-zonas' },
-    { texto: 'Diagnóstico', icono: '🩺', vista: 'rep-diagnostico' },
-
-    { seccion: 'Proyecto' },
-    { texto: 'Hoja de ruta', icono: '🧭', vista: 'proyecto-ruta' }
+    { seccion: 'Infraestructura' },
+    { texto: 'Resumen General', icono: '📊', vista: 'resumen-general' },
+    { texto: 'Controladoras', icono: '🖥️', vista: 'ctrl-panel' },
+    { texto: 'Puntos de Acceso', icono: '📶', vista: 'aps-buscar' },
+    { texto: 'Clientes', icono: '🏢', vista: 'clientes-buscar' },
+    { texto: 'Perfiles', icono: '🪪' },
+    { texto: 'Usuarios', icono: '👤' },
+    { texto: 'Usuarios por Día', icono: '👥', vista: 'rep-usuarios-dia' },
+    { texto: 'Análisis de Usuario', icono: '🔍', vista: 'rep-analisis-usuario' },
+    { texto: 'Reporte Mensual', icono: '🧾', vista: 'rep-mensual' },
+    { texto: 'Uso por Zonas', icono: '🗺️', vista: 'rep-zonas' },
+    { texto: 'Diagnóstico', icono: '🩺', vista: 'rep-diagnostico' }
   ];
+
+  // ---------- Encabezado de la app: nombre de la plataforma y del apartado abierto ----------
+  var tituloActual = NOMBRE_PLATAFORMA;
+  function raizEncabezado() {
+    var botones = document.querySelectorAll('button');
+    for (var i = 0; i < botones.length; i++) {
+      if (/cerrar sesi/i.test(botones[i].textContent) && !(sidebar && sidebar.contains(botones[i]))) {
+        return botones[i].closest('header') || botones[i].parentElement.parentElement || document.body;
+      }
+    }
+    return null;
+  }
+  function hojaCon(regex) {
+    var raiz = cab.raiz && cab.raiz.isConnected ? cab.raiz : (cab.raiz = raizEncabezado());
+    if (!raiz) return null;
+    var els = raiz.querySelectorAll('h1, h2, h3, p, span, div, small, strong');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.children.length || (sidebar && sidebar.contains(el)) || (panelVista && panelVista.contains(el))) continue;
+      if (regex.test(el.textContent.trim())) return el;
+    }
+    return null;
+  }
+  var cab = {}, ultimaBusqueda = 0;
+  function aplicarEncabezado() {
+    var buscar = Date.now() - ultimaBusqueda > 3000;
+    if (buscar) ultimaBusqueda = Date.now();
+    if ((!cab.titulo || !cab.titulo.isConnected) && buscar) {
+      cab.titulo = hojaCon(/^control de horas extras$/i);
+      if (cab.titulo) cab.titulo.setAttribute('data-sb-titulo', '1');
+    }
+    if ((!cab.sub || !cab.sub.isConnected) && buscar) cab.sub = hojaCon(/^panel del t[eé]cnico$/i);
+    if ((!cab.logo || !cab.logo.isConnected) && buscar) cab.logo = hojaCon(/^HE$/);
+    var t = document.querySelector('[data-sb-titulo]') || cab.titulo;
+    if (t && t.textContent !== tituloActual) t.textContent = tituloActual;
+    if (cab.sub && cab.sub.textContent !== NOMBRE_PLATAFORMA) cab.sub.textContent = NOMBRE_PLATAFORMA;
+    if (cab.logo && cab.logo.textContent !== SIGLA) cab.logo.textContent = SIGLA;
+    if (document.title !== tituloActual + (tituloActual === NOMBRE_PLATAFORMA ? '' : ' · ' + SIGLA)) {
+      document.title = tituloActual + (tituloActual === NOMBRE_PLATAFORMA ? '' : ' · ' + SIGLA);
+    }
+  }
+  function ponerTitulo(texto) { tituloActual = texto || NOMBRE_PLATAFORMA; ultimaBusqueda = 0; aplicarEncabezado(); }
 
   // Pantallas propias (las registra infra.js)
   var VISTAS = (window.SB_VISTAS = window.SB_VISTAS || {});
@@ -155,6 +187,7 @@
     // Marca en el menú la opción correspondiente, si existe
     var item = sidebar.querySelector('[data-vista="' + id + '"]');
     if (item) {
+      ponerTitulo((item.querySelector('span:not(.sb-icono):not(.sb-flecha)') || item).textContent.trim());
       marcarActivo(item);
       var grupo = item.closest('.sb-grupo');
       if (grupo) grupo.classList.add('abierto');
@@ -170,6 +203,7 @@
 
   function alHacerClic(opcion, boton) {
     marcarActivo(boton);
+    ponerTitulo(opcion.texto);
     if (opcion.vista && abrirVista(opcion.vista)) return;
     cerrarVista();
     if (opcion.accion && pulsarBotonExistente(opcion.accion)) return;
@@ -184,8 +218,8 @@
     var marca = document.createElement('div');
     marca.className = 'sb-marca';
     marca.innerHTML =
-      '<div class="sb-logo">HE</div>' +
-      '<div class="sb-titulo">Control de<br>Horas Extras</div>';
+      '<div class="sb-logo">' + SIGLA + '</div>' +
+      '<div class="sb-titulo">Plataforma Gestión<br>Integral Radioenlace</div>';
     sidebar.appendChild(marca);
 
     MENU.forEach(function (op) {
@@ -276,7 +310,9 @@
   function iniciar() {
     construirMenu();
     revisarSesion();
-    setInterval(revisarSesion, 500);
+    aplicarEncabezado();
+    // La app puede volver a pintar su encabezado: se reaplica el nombre cada medio segundo
+    setInterval(function () { revisarSesion(); aplicarEncabezado(); }, 500);
   }
 
   if (document.readyState === 'loading') {
