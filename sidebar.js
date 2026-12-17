@@ -16,14 +16,7 @@
     // Horas Extras entra directo a su Panel; Registrar horas y Resumen mensual se ven adentro
     { texto: 'Horas Extras', icono: '⏱️', accion: 'Panel' },
     { texto: 'Vacaciones', icono: '📅' },
-    {
-      texto: 'Control de Activos', icono: '📦',
-      sub: [
-        { texto: 'Inventario' },
-        { texto: 'Actas de Entrega' },
-        { texto: 'Justificación Mensual' }
-      ]
-    },
+    { texto: 'Control de Activos', icono: '📦' },
     { texto: 'KPI', icono: '📈' },
     { texto: 'Equipamiento', icono: '🧰' },
     { texto: 'Planificación', icono: '🗓️' },
