@@ -12,6 +12,14 @@
     return { generadoEn: G.generadoEn, controladoras: [{ nombre: G.controladora || def || 'GDMS Networking', ip: G.ip || 'nube', error: G.error, respuestaMs: G.respuestaMs, aps: G.aps }] };
   }
 
+  function arubaComoFuente() {
+    var A = window.ARUBA_DATOS;
+    return { generadoEn: A.generadoEn, controladoras: (A.controladoras || []).map(function (c) {
+      return { nombre: c.nombre, ip: 'nube', error: c.error, respuestaMs: c.respuestaMs,
+        aps: (A.aps || []).filter(function (a) { return a.ctrl === c.nombre; }) };
+    }) };
+  }
+
   var V = (window.SB_VISTAS = window.SB_VISTAS || {});
 
   var COLS = [
@@ -90,7 +98,7 @@
       var R1 = window.R1_DATOS;
       var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS
         : marca === 'Ruckus' && nombre === 'Ruckus One' && R1 ? { generadoEn: R1.generadoEn, controladoras: [{ nombre: 'Ruckus One', ip: 'nube', error: R1.error, respuestaMs: R1.respuestaMs, aps: R1.aps }] }
-        : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : null;
+        : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
       var HC = FUENTE && (FUENTE.controladoras || []).filter(function (c) { return c.nombre === nombre; })[0];
       if (HC) {
         var edadH = (Date.now() - new Date(String(FUENTE.generadoEn).replace(' ', 'T'))) / 60000;
@@ -161,7 +169,7 @@
       var marca = e[0], nombres = e[1].slice();
       if (marca === 'Meraki') { agregar('Meraki', 'Meraki'); return; }
       // Controladoras Huawei leídas por SSH que no estén en la lista fija (por su nombre en huawei.local.json)
-      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : null;
+      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
       if (FU) (FU.controladoras || []).forEach(function (c) {
         if (nombres.indexOf(c.nombre) === -1) nombres.push(c.nombre);
       });
@@ -190,7 +198,7 @@
         }
         return '<span class="ct-nom"><i style="background:' + color(f.marca) + '"></i><b>' + esc(f.nombre) + '</b>' +
           (f.nombre !== f.nombreOriginal ? '<small class="iv-muted"> (' + esc(f.marca === f.nombreOriginal ? f.marca : f.marca + ' ' + f.nombreOriginal) + ')</small>'
-            : '<small class="iv-muted"> ' + esc(f.marca === f.nombreOriginal ? 'nube' : f.marca) + '</small>') +
+            : '<small class="iv-muted"> ' + esc(f.marca === f.nombreOriginal ? 'nube' : (window.AP_NOMBRE_MARCA ? window.AP_NOMBRE_MARCA(f.marca) : f.marca)) + '</small>') +
           (f.vivo ? ' <span class="iv-vivo">● en vivo</span>' : '') +
           '<button type="button" class="ct-lapiz" data-editar="' + esc(f.id) + '" title="Editar nombre">✏️</button></span>';
       case 'estado': return estadoHtml(f);
@@ -343,7 +351,7 @@
 
   // Vuelve a leer los archivos de datos sin recargar la página
   function recargarDatos(listo) {
-    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js', 'r1-datos.local.js', 'gwn-datos.local.js', 'omada-datos.local.js'];
+    var pendientes = ['meraki-datos.local.js', 'controladoras.local.js', 'sz-datos.local.js', 'hw-datos.local.js', 'cisco-datos.local.js', 'r1-datos.local.js', 'gwn-datos.local.js', 'omada-datos.local.js', 'aruba-datos.local.js'];
     var n = pendientes.length;
     pendientes.forEach(function (f) {
       var s = document.createElement('script');
