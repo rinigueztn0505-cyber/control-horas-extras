@@ -9,15 +9,32 @@
 (function () {
   function gwnComoFuente(v, def) {
     var G = window[v || 'GWN_DATOS'];
-    return { generadoEn: G.generadoEn, controladoras: [{ nombre: G.controladora || def || 'GDMS Networking', ip: G.ip || 'nube', error: G.error, respuestaMs: G.respuestaMs, aps: G.aps }] };
+    return { generadoEn: G.generadoEn, controladoras: [{ nombre: def || 'Grandstream', ip: G.ip || 'nube', error: G.error, respuestaMs: G.respuestaMs, aps: G.aps }] };
   }
 
+  // Dirección web de la consola de cada controladora (si en el inventario se puso otra, manda esa)
+  var CONSOLA_NUBE = { 'Ruckus One': 'https://ruckus.cloud', 'Grandstream': 'https://www.gwn.cloud', 'Aruba Instant On': 'https://portal.instant-on.hpe.com',
+    'Aruba': 'https://common.cloud.hpe.com' };
+  function consolaDe(f) {
+    if (CONSOLA_NUBE[f.nombreOriginal] || CONSOLA_NUBE[f.nombre]) return CONSOLA_NUBE[f.nombreOriginal] || CONSOLA_NUBE[f.nombre];
+    if (f.marca === 'Grandstream' || f.marca === 'Aruba') return CONSOLA_NUBE[f.marca];
+    var ip = f.ipPrivada || f.ipPublica;
+    if (!ip || ip === 'nube' || !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return '';
+    if (f.marca === 'Ruckus') return 'https://' + ip + ':8443';
+    if (f.marca === 'Omada') return 'https://' + ip + ':8043';
+    return 'https://' + ip;
+  }
+  // Aruba Central es UNA controladora: sus cuentas (Macromoda, Telconet SA, Experiencia-TN) se suman
   function arubaComoFuente() {
-    var A = window.ARUBA_DATOS;
-    return { generadoEn: A.generadoEn, controladoras: (A.controladoras || []).map(function (c) {
-      return { nombre: c.nombre, ip: 'nube', error: c.error, respuestaMs: c.respuestaMs,
-        aps: (A.aps || []).filter(function (a) { return a.ctrl === c.nombre; }) };
-    }) };
+    var A = window.ARUBA_DATOS, cs = A.controladoras || [];
+    var ms = cs.map(function (c) { return c.respuestaMs; }).filter(function (x) { return x != null; });
+    var errores = cs.filter(function (c) { return c.error; });
+    return { generadoEn: A.generadoEn, controladoras: [{
+      nombre: 'Aruba Central', ip: 'nube', respuestaMs: ms.length ? Math.max.apply(null, ms) : null,
+      error: cs.length && errores.length === cs.length ? errores[0].error : null,
+      avisos: errores.length && errores.length < cs.length ? errores.map(function (c) { return c.nombre + ': ' + c.error; }) : [],
+      aps: A.aps || []
+    }] };
   }
 
   var V = (window.SB_VISTAS = window.SB_VISTAS || {});
@@ -105,7 +122,7 @@
       var R1 = window.R1_DATOS;
       var FUENTE = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS
         : marca === 'Ruckus' && nombre === 'Ruckus One' && R1 ? { generadoEn: R1.generadoEn, controladoras: [{ nombre: 'Ruckus One', ip: 'nube', error: R1.error, respuestaMs: R1.respuestaMs, aps: R1.aps }] }
-        : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
+        : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada TP-Link') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
       var HC = FUENTE && (FUENTE.controladoras || []).filter(function (c) { return c.nombre === nombre; })[0];
       if (HC) {
         var edadH = (Date.now() - new Date(String(FUENTE.generadoEn).replace(' ', 'T'))) / 60000;
@@ -113,6 +130,7 @@
         f.respuestaMs = HC.respuestaMs;
         f.ipPrivada = f.ipPrivada || HC.ip || '';
         f.estado = HC.error && !(HC.aps || []).length ? 'sinrespuesta' : edadH > 15 ? 'sinrespuesta' : (f.respuestaMs > 15000 ? 'lento' : 'enlinea');
+        (HC.avisos || []).forEach(function (t) { f.alarmas.push({ tono: 'alerta', txt: t }); });
         if (HC.error) f.alarmas.push({ tono: 'error', txt: HC.error });
         else if (edadH > 15) f.alarmas.push({ tono: 'error', txt: 'Sin datos de la controladora hace ' + Math.round(edadH) + ' min' });
         var poe = (HC.aps || []).filter(function (a) { return a.motivo === 'Energía PoE insuficiente'; }).length;
@@ -197,12 +215,13 @@
       var marca = e[0], nombres = e[1].slice();
       if (marca === 'Meraki') { agregar('Meraki', 'Meraki'); return; }
       // Controladoras Huawei leídas por SSH que no estén en la lista fija (por su nombre en huawei.local.json)
-      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
+      var FU = marca === 'Huawei' ? window.HW_DATOS : marca === 'Cisco' ? window.CISCO_DATOS : marca === 'Grandstream' && window.GWN_DATOS ? gwnComoFuente() : marca === 'Omada' && window.OMADA_DATOS ? gwnComoFuente('OMADA_DATOS', 'Omada TP-Link') : marca === 'Aruba' && window.ARUBA_DATOS ? arubaComoFuente() : null;
       if (FU) (FU.controladoras || []).forEach(function (c) {
         if (nombres.indexOf(c.nombre) === -1) nombres.push(c.nombre);
       });
       nombres.forEach(function (n) { agregar(marca, n); });
     });
+    filas.forEach(function (f) { if (!f.consola) f.consola = consolaDe(f); });
     return filas;
   }
 
@@ -316,7 +335,7 @@
         '<span class="ap-esp"></span>' +
         '<button type="button" class="iv-btn iv-btn-sec" data-recargar="1">⟳ Recargar</button>' +
         (f.apsTotal ? '<button type="button" class="iv-btn iv-btn-sec" data-veraps="' + esc(f.id) + '">📶 Ver sus APs</button>' : '') +
-        (f.consola ? '<a class="iv-btn" href="' + esc(/^https?:/.test(f.consola) ? f.consola : 'https://' + f.consola) + '" target="_blank" rel="noopener">Abrir consola ↗</a>' : '') +
+        (f.consola ? '<a class="iv-btn" href="' + esc(/^https?:/.test(f.consola) ? f.consola : 'https://' + f.consola) + '" target="_blank" rel="noopener" title="' + esc(f.consola) + '">🔗 Abrir consola ↗</a>' : '') +
       '</div>' +
       '<div class="ct-f-grid">' +
         '<div class="ct-f-caja"><h4>Datos de la caja</h4>' +
@@ -550,6 +569,7 @@
       }
       if ((t = e.target.closest('[data-veraps]'))) {
         var p = t.getAttribute('data-veraps').split('|');
+        // Las cuentas de Aruba van dentro de "Aruba Central" en el árbol de APs
         if (window.APS_IR) window.APS_IR(p[0], p.slice(1).join('|') || '');
         return;
       }

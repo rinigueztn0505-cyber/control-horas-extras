@@ -596,3 +596,59 @@ button.rs-kpi[data-rs-estado]:hover { border-color: #2b5a85; }
 .ct-ubic-notas { margin-top: 8px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
 .ct-ubic-notas input { flex: 1; }
 .ct-ubic-msg { margin-top: 6px; font-size: 12px; color: #b26a00; }
+
+/* Resumen: APs por marca con desglose por controladora */
+.rs-barra-grupo { display: flex; align-items: center; gap: 2px; }
+.rs-barra-grupo .rs-barra-fila { flex: 1; min-width: 0; }
+.rs-abrir { width: 20px; flex: 0 0 20px; border: 0; background: none; color: #6b7c8f; cursor: pointer; font-size: 13px; padding: 0; }
+.rs-abrir:empty { cursor: default; }
+.rs-sub .rs-barra-fila { padding-top: 3px; padding-bottom: 3px; }
+.rs-sub .rs-barra { height: 7px; }
+.rs-m-sub { font-weight: 500; color: #5b6b7c; padding-left: 16px; font-size: 12px; }
+.rs-sub .rs-n, .rs-sub .rs-caidos { font-size: 12px; }
+.rs-fila-una { grid-template-columns: minmax(0, 1fr); }
+.rs-fila-una { max-width: 820px; }
+.rs-fila-una .rs-barra { height: 11px; }
+.rs-fila-una .rs-sub .rs-barra { height: 6px; }
+.rs-fila-una .rs-barra-fila { padding-top: 4px; padding-bottom: 4px; grid-template-columns: 130px minmax(0, 1fr) 70px 84px; }
+.rs-sin .rs-m-sub, .rs-sin .rs-n { color: #9aa8b6; }
+.rs-sin .rs-barra { background: #f1f3f6; }
+
+/* Historial: conectado / caída, borrar y borrados */
+.ap-caida { color: #b3261e; font-weight: 600; white-space: nowrap; }
+.ap-conectado { color: #2f5f3f; white-space: nowrap; }
+.ap-borrar { border: 0; background: none; cursor: pointer; font-size: 13px; opacity: .55; padding: 0 2px; vertical-align: middle; }
+.ap-borrar:hover { opacity: 1; }
+.ap-modal-campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5b6f84; margin: 8px 0; }
+.ap-modal-campo select, .ap-modal-campo input { padding: 6px 8px; border: 1px solid #cfd8e3; border-radius: 6px; font: inherit; font-size: 13px; color: #17344f; }
+.ap-modal.ap-modal-ancho { max-width: 720px; width: 92vw; }
+.ap-borrados { max-height: 55vh; overflow: auto; margin: 8px 0; }
+.ap-borrados td { vertical-align: top; }
+.dt-eventos td { padding: 5px 8px; }
+
+/* Troubleshooting */
+.ts-buscar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+.ts-buscar input { flex: 1; padding: 9px 12px; border: 1px solid #cfd8e3; border-radius: 8px; font: inherit; font-size: 14px; }
+.ts-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
+.ts-cuenta { color: #5b6f84; }
+.ts-tabla td, .ts-tabla th { font-size: 13px; }
+.ts-tabla tr.ts-sel td { background: #fff6f5; }
+.ts-tabla tr.ts-no td { color: #8a99a8; }
+.ts-lista-conf { max-height: 180px; overflow: auto; font-size: 12.5px; background: #f6f8fb; border-radius: 8px; padding: 8px 10px; margin: 6px 0 10px; }
+.ts-btn { min-width: 210px; justify-content: center; text-align: center; }
+
+/* Troubleshooting: soporte */
+.ts-sop-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ts-sop-top h3 { margin: 0; }
+.ts-sop-cargando { color: #5b6f84; font-size: 13px; }
+.ts-sop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ts-prueba { border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; border: 1px solid transparent; }
+.ts-prueba span { color: #3d5266; font-size: 12.5px; }
+.ts-ok { background: #eef8f1; border-color: #cfe9d8; } .ts-ok b { color: #1d7a45; }
+.ts-alerta { background: #fff7e8; border-color: #f3dfb5; } .ts-alerta b { color: #8a5a00; }
+.ts-error { background: #fdeeee; border-color: #f3cccc; } .ts-error b { color: #b3261e; }
+.ts-na { background: #f3f5f8; border-color: #e3e8ee; } .ts-na b { color: #6b7c8f; }
+.ts-resumen { margin-top: 14px; border-top: 1px solid #eef1f5; padding-top: 10px; }
+.ts-resumen h4 { margin: 0 0 6px; }
+.ts-rec { font-size: 13px; padding: 4px 0; }
+.ts-rec-ok { color: #1d7a45; } .ts-rec-alerta { color: #8a5a00; } .ts-rec-error { color: #b3261e; }

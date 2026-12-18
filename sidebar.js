@@ -26,9 +26,8 @@
     {
       texto: 'Soporte', icono: '🎧',
       sub: [
-        { texto: 'Acceso a Consolas', vista: 'herr-accesos' },
         { texto: 'Checklist de Cambios', vista: 'herr-checklist' },
-        { texto: 'Troubleshooting' }
+        { texto: 'Troubleshooting', vista: 'troubleshooting' }
       ]
     },
     { texto: 'Instalaciones', icono: '🛠️' },
