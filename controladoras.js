@@ -52,7 +52,8 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function num(n) { return Number(n || 0).toLocaleString('es-EC'); }
+  var FMT_NUM = new Intl.NumberFormat('es-EC');
+  function num(n) { return FMT_NUM.format(Number(n || 0)); }
   function leer(clave, porDefecto) {
     try { var v = JSON.parse(localStorage.getItem(clave) || 'null'); return v == null ? porDefecto : v; } catch (e) { return porDefecto; }
   }

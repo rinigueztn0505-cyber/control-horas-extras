@@ -48,7 +48,8 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-  function num(n) { return Number(n || 0).toLocaleString('es-EC'); }
+  var FMT_NUM = new Intl.NumberFormat('es-EC');
+  function num(n) { return FMT_NUM.format(Number(n || 0)); }
   function colorMarca(m) { return (D().marcas[m] || {}).color || '#5b7a99'; }
   function consola(m) { return (D().marcas[m] || {}).consola || ''; }
   function abrir(id) { if (window.SB_ABRIR) window.SB_ABRIR(id); }
@@ -243,10 +244,15 @@
   var contMeraki = null;
   var genMeraki = window.MERAKI_DATOS && window.MERAKI_DATOS.generadoEn;
   setInterval(function () {
-    var s = document.createElement('script');
-    s.src = 'meraki-datos.local.js?t=' + Date.now();
-    s.onload = function () {
-      s.remove();
+    var cargar = window.AP_CARGAR_SI_CAMBIO || function (f, listo) {
+      var s = document.createElement('script');
+      s.src = f + '?t=' + Date.now();
+      s.onload = function () { s.remove(); listo(true); };
+      s.onerror = function () { s.remove(); listo(false); };
+      document.head.appendChild(s);
+    };
+    cargar('meraki-datos.local.js', function (cambio) {
+      if (!cambio) return;
       var g = window.MERAKI_DATOS && window.MERAKI_DATOS.generadoEn;
       if (g && g !== genMeraki) {
         genMeraki = g;
@@ -260,9 +266,7 @@
           contMeraki.scrollTop = scroll;
         }
       }
-    };
-    s.onerror = function () { s.remove(); };
-    document.head.appendChild(s);
+    });
   }, 60000);
 
   function haceCuanto(fecha) {

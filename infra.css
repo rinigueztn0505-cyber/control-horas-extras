@@ -328,7 +328,7 @@ body.con-sidebar .sb-vista { left: var(--sb-ancho); }
 .ap-mas { text-align: center; padding-top: 10px; }
 @media (max-width: 1100px) { .ap-cuerpo { grid-template-columns: 1fr; } .ap-arbol { position: static; max-height: 260px; } .ap-cnts { grid-template-columns: repeat(3, 1fr); } }
 .ap-nodo .ap-glob { flex: 0 0 auto; overflow: visible; }
-.ap-tabla td strong { word-break: break-word; }
+.ap-tabla td strong { word-break: normal; }
 .ap-toggle-vacio { display: inline-block; border-color: transparent; background: transparent; cursor: default; }
 .ap-marca { font-weight: 700; }
 .ap-ctrl-nodo { font-size: 12.5px; }
@@ -652,3 +652,31 @@ button.rs-kpi[data-rs-estado]:hover { border-color: #2b5a85; }
 .ts-resumen h4 { margin: 0 0 6px; }
 .ts-rec { font-size: 13px; padding: 4px 0; }
 .ts-rec-ok { color: #1d7a45; } .ts-rec-alerta { color: #8a5a00; } .ts-rec-error { color: #b3261e; }
+
+/* Nombre del AP en una sola línea: la ubicación va al lado; si no cabe se corta (estira la columna para verla) */
+.ap-nom { display: block; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-tabla-fija .ap-nom { max-width: none; }
+.ap-ubic { color: #7b8a99; font-size: 11.5px; margin-left: 4px; }
+/* Páginas numeradas */
+.ap-pag-nums { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.ap-pag-n { min-width: 32px; height: 30px; padding: 0 8px; border: 1px solid #d6dee8; background: #fff; border-radius: 7px; cursor: pointer; font: inherit; font-size: 12.5px; color: #17344f; }
+.ap-pag-n:hover:not([disabled]) { background: #eef3f8; }
+.ap-pag-n[disabled] { opacity: .4; cursor: default; }
+.ap-pag-act { background: #17304a; color: #fff; border-color: #17304a; font-weight: 600; }
+.ap-pag-act:hover { background: #17304a !important; }
+.ap-pag-salto { border-color: transparent; background: transparent; }
+
+/* APs repetidos entre controladoras */
+.ap-rep { display: inline-block; font-size: 11px; background: #eae6fb; color: #4a37a8; padding: 1px 7px; border-radius: 6px; cursor: help; white-space: nowrap; }
+.ap-rep-viejo { background: #fbe6ea; color: #a8143a; }
+.ap-cnt-rep strong { color: #5b3fd1; }
+.ap-cnt-rep.activo { outline-color: #5b3fd1; }
+.rs-aviso { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #f3f0fd; border: 1px solid #d9d0f6; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; cursor: pointer; font: inherit; color: #3a2e73; }
+.rs-aviso:hover { background: #ece6fb; }
+.rs-aviso-ico { font-size: 20px; }
+.rs-aviso-sub { color: #6b5fa0; font-size: 12px; }
+.rs-aviso-ir { margin-left: auto; font-weight: 600; white-space: nowrap; }
+
+/* Etiqueta "Oculta" al lado del SSID */
+.dt-oculta { display: inline-block; font-size: 11px; background: #e7ecf2; color: #52657a; padding: 1px 7px; border-radius: 6px; margin-left: 4px; vertical-align: middle; }
+.dt-tabla td:first-child { white-space: nowrap; }

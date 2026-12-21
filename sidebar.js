@@ -26,7 +26,6 @@
     {
       texto: 'Soporte', icono: '🎧',
       sub: [
-        { texto: 'Checklist de Cambios', vista: 'herr-checklist' },
         { texto: 'Troubleshooting', vista: 'troubleshooting' }
       ]
     },
