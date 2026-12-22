@@ -331,13 +331,17 @@
     }
     var CD = window.CISCO_DATOS;
     if (CD && CD.controladoras) {
+      var csCuenta = {};
+      ((window.CISCO_CLIENTES && window.CISCO_CLIENTES.clientes) || []).forEach(function (cl) {
+        if (cl.ap) { var k = (cl.controladora || '') + '|' + cl.ap; csCuenta[k] = (csCuenta[k] || 0) + 1; }
+      });
       CD.controladoras.forEach(function (c) {
         (c.aps || []).forEach(function (a) {
           lista.push({
             marca: 'Cisco', controladora: c.nombre, grupo: a.grupo || 'Sin site tag', vivo: true, _r: [['ST', a.grupo || 'Sin site tag']],
             nombre: a.nombre, ubic: a.ubicacion || '', mac: a.mac || '', ip: a.ip || '', modelo: a.modelo || '', version: a.version || '',
             serial: a.serie || 'cs:' + c.nombre + ':' + soloHex(a.macRadio || a.mac), estado: a.estado, motivo: a.motivo || '',
-            clientes: null, etiquetas: '', uptimeSeg: a.uptimeSeg, cisco: a, wlans: a.wlans || null,
+            clientes: a.estado === 'offline' ? null : (csCuenta[c.nombre + '|' + a.nombre] || 0), etiquetas: '', uptimeSeg: a.uptimeSeg, cisco: a, wlans: a.wlans || null,
             ultimo: fechaLocal(a.visto || CD.generadoEn), ultimoOrden: a.visto || CD.generadoEn || ''
           });
         });
@@ -1619,9 +1623,9 @@
     // Una sola línea por SSID, con sus bandas al lado
     var oc = ap.ocultas || {};
     var ssids = ap.wlans && ap.wlans.length
-      ? ap.wlans.map(function (w) { return { nombre: w.ssid, bandas: (w.bandas || []).join(' · '), vlan: vlanDe(w.ssid) || (w.vlan == null ? '' : String(w.vlan)), n: porSsid[w.ssid] ? porSsid[w.ssid].n : 0, oculto: w.oculto != null ? w.oculto : !!oc[w.ssid] }; })
+      ? ap.wlans.map(function (w) { return { nombre: w.ssid, bandas: (w.bandas || []).join(' · '), vlan: (w.vlan != null && w.vlan !== '') ? String(w.vlan) : (vlanDe(w.ssid) || ''), n: porSsid[w.ssid] ? porSsid[w.ssid].n : 0, oculto: w.oculto != null ? w.oculto : !!oc[w.ssid] }; })
       : rd && rd.ssids && rd.ssids.length
-      ? rd.ssids.map(function (s) { return { nombre: s.nombre, bandas: (s.bandas || []).join(' · '), vlan: vlanDe(s.nombre), n: porSsid[s.nombre] ? porSsid[s.nombre].n : 0, oculto: s.visible === false || !!oc[s.nombre] }; })
+      ? rd.ssids.map(function (s) { return { nombre: s.nombre, bandas: (s.bandas || []).join(' · '), vlan: (s.vlan != null && s.vlan !== '') ? String(s.vlan) : (vlanDe(s.nombre) || ''), n: porSsid[s.nombre] ? porSsid[s.nombre].n : 0, oculto: s.visible === false || !!oc[s.nombre] }; })
       : Object.keys(porSsid).sort(comparar).map(function (k) { return { nombre: k, bandas: '', vlan: vlanDe(k), n: porSsid[k].n, oculto: !!oc[k] }; });
     return { R: R, rd: rd, cls: cls, conectados: conectados, kb: kb, ssids: ssids, completos: !!((ap.wlans && ap.wlans.length) || (rd && rd.ssids && rd.ssids.length)) };
   }
@@ -1692,7 +1696,7 @@
         (ap.marca === 'Ruckus' ? fila('Encendido hace', rf.uptimeSeg != null ? duracion(rf.uptimeSeg) : '') + fila('Configuración', esc(rf.configuracion || '')) +
           fila('PoE', esc(rf.poe || '')) + fila('VLAN de gestión', rf.vlanGestion == null ? '' : esc(rf.vlanGestion)) : '') +
         (ap.marca === 'Huawei' ? fila('Encendido hace', ap.uptimeSeg != null ? duracion(ap.uptimeSeg) : '') + fila('ID en la AC', esc(ap.hwId)) : '') +
-        (ap.gwn ? fila('Encendido hace', ap.gwn.uptimeSeg != null ? duracion(ap.gwn.uptimeSeg) : '') + fila('IP pública', esc(ap.gwn.ipPublica || '')) +
+        (ap.gwn ? fila('Encendido hace', ap.gwn.uptimeSeg != null ? duracion(ap.gwn.uptimeSeg) : (segConectado(ap) != null ? duracion(segConectado(ap)) : '')) + fila('IP pública', esc(ap.gwn.ipPublica || '')) +
           fila('Canales', esc([ap.gwn.canal24 ? '2.4 GHz: ' + ap.gwn.canal24 : '', ap.gwn.canal5 ? '5 GHz: ' + ap.gwn.canal5 : ''].filter(Boolean).join(' · '))) +
           fila(ap.marca === 'Omada' ? 'Consumo (Omada)' : ap.marca === 'Aruba' ? 'Consumo (Central)' : 'Consumo (GDMS)', esc(tamano(ap.gwn.kb) || '')) +
           fila('CPU / memoria', ap.gwn.cpu != null ? esc(ap.gwn.cpu + ' % · ' + (ap.gwn.memoria != null ? ap.gwn.memoria + ' %' : '—')) : '') : '') +
