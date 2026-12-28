@@ -26,7 +26,9 @@
     {
       texto: 'Soporte', icono: '🎧',
       sub: [
-        { texto: 'Troubleshooting', vista: 'troubleshooting' }
+        { texto: 'Troubleshooting', vista: 'troubleshooting' },
+        { texto: 'Consulta de clave', vista: 'clave-ssid' },
+        { texto: 'Cambiar clave', vista: 'cambiar-clave' }
       ]
     },
     { texto: 'Instalaciones', icono: '🛠️' },

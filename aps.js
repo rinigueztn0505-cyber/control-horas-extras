@@ -269,7 +269,7 @@
           lista.push({
             marca: 'Meraki', controladora: o.nombre, grupo: a.red, vivo: true, _r: [['red', a.red]],
             nombre: a.nombre, ubic: p.ubic, mac: a.mac || '', ip: a.ip || '', modelo: a.modelo || '',
-            version: a.version || '', serial: a.serial || '', estado: a.estado,
+            version: a.version || '', serial: a.serial || '', estado: a.estado, motivo: a.motivo || '',
             clientes: usuarios ? (usuarios[a.serial] || 0) : null, etiquetas: (a.etiquetas || []).join(', '),
             ultimo: fechaLocal(a.ultimoReporte), ultimoOrden: a.ultimoReporte || ''
           });
@@ -423,8 +423,8 @@
           marca: nb[2], controladora: nb[3], grupo: c.red || 'Sin red', vivo: true,
           nombre: c.nombre || '', mac: c.mac || '', ip: c.ip || '', usuario: '', so: c.so || '', fabricante: '',
           ap: suAp.nombre || c.ap || '', apSerial: suAp.serie || (suAp.mac ? nb[4] + ':' + soloHex(suAp.mac) : ''), apMac: c.apMac || suAp.mac || '',
-          ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: null,
-          estado: 'online', senal: c.senal == null ? '' : c.senal + ' dBm', canal: c.canal == null ? '' : String(c.canal) + (c.banda ? ' (' + c.banda + ')' : ''),
+          ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan), kb: null, banda: c.banda || '',
+          estado: 'online', senal: c.senal == null || c.senal === '' ? '' : (Number(c.senal) < 0 ? c.senal + ' dBm' : c.senal + ' dB'), canal: c.canal == null ? '' : String(c.canal) + (c.banda ? ' (' + c.banda + ')' : ''),
           desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: '', ultimoOrden: ''
         }, nb[2] === 'Aruba' ? [['cuenta', c.ctrl || 'Sin cuenta'], ['red', c.red || 'Sin grupo']] : [['red', c.red || 'Sin red']]));
       });
@@ -512,7 +512,7 @@
             nombre: c.nombre || '', mac: c.mac || '', ip: c.ip || '', usuario: c.usuario || '',
             so: c.so || '', fabricante: c.fabricante || '', ap: c.ap || '', apSerial: c.apSerial || '',
             apMac: c.apMac || '', ssid: c.ssid || '', vlan: c.vlan == null ? '' : String(c.vlan),
-            kb: c.kb == null ? null : c.kb, estado: c.estado === 'online' ? 'online' : 'offline',
+            kb: c.kb == null ? null : c.kb, estado: c.estado === 'online' ? 'online' : 'offline', canal: c.canal == null ? '' : String(c.canal), senal: c.senal == null ? '' : c.senal + ' dBm',
             desde: fechaLocal(c.desde), desdeOrden: c.desde || '', ultimo: fechaLocal(c.ultimo), ultimoOrden: c.ultimo || ''
           }, [['red', c.red]]));
         });
@@ -1540,7 +1540,7 @@
       datos.token = A.token;
       fetch(A.url + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
         .then(function (r) { return r.json(); })
-        .then(function (r) { listo(!!r.ok, r.error || ''); })
+        .then(function (r) { listo(!!r.ok, r.error || '', r); })
         .catch(function () { listo(false, 'El programa de acciones no responde. Revisa que esté corriendo: python acciones.py'); });
     });
   }
@@ -1613,12 +1613,17 @@
     var porSsid = {};
     conectados.forEach(function (c) {
       if (!c.ssid) return;
-      var x = porSsid[c.ssid] = porSsid[c.ssid] || { n: 0, vl: {} };
+      var x = porSsid[c.ssid] = porSsid[c.ssid] || { n: 0, vl: {}, bd: {} };
       x.n++; if (c.vlan) x.vl[c.vlan] = (x.vl[c.vlan] || 0) + 1;
+      if (c.banda) x.bd[c.banda] = 1;
     });
     function vlanDe(n) {
       var x = porSsid[n]; if (!x) return '';
       return Object.keys(x.vl).sort(function (a, b) { return x.vl[b] - x.vl[a]; })[0] || '';
+    }
+    function bandaDe(n) {
+      var x = porSsid[n]; if (!x) return '';
+      return ['2.4G', '5G', '6G'].filter(function (b) { return x.bd[b]; }).join(' · ');
     }
     // Una sola línea por SSID, con sus bandas al lado
     var oc = ap.ocultas || {};
@@ -1626,7 +1631,7 @@
       ? ap.wlans.map(function (w) { return { nombre: w.ssid, bandas: (w.bandas || []).join(' · '), vlan: (w.vlan != null && w.vlan !== '') ? String(w.vlan) : (vlanDe(w.ssid) || ''), n: porSsid[w.ssid] ? porSsid[w.ssid].n : 0, oculto: w.oculto != null ? w.oculto : !!oc[w.ssid] }; })
       : rd && rd.ssids && rd.ssids.length
       ? rd.ssids.map(function (s) { return { nombre: s.nombre, bandas: (s.bandas || []).join(' · '), vlan: (s.vlan != null && s.vlan !== '') ? String(s.vlan) : (vlanDe(s.nombre) || ''), n: porSsid[s.nombre] ? porSsid[s.nombre].n : 0, oculto: s.visible === false || !!oc[s.nombre] }; })
-      : Object.keys(porSsid).sort(comparar).map(function (k) { return { nombre: k, bandas: '', vlan: vlanDe(k), n: porSsid[k].n, oculto: !!oc[k] }; });
+      : Object.keys(porSsid).sort(comparar).map(function (k) { return { nombre: k, bandas: bandaDe(k), vlan: vlanDe(k), n: porSsid[k].n, oculto: !!oc[k] }; });
     return { R: R, rd: rd, cls: cls, conectados: conectados, kb: kb, ssids: ssids, completos: !!((ap.wlans && ap.wlans.length) || (rd && rd.ssids && rd.ssids.length)) };
   }
 
@@ -2117,7 +2122,198 @@
       if (t.id === 'ts-si') { cont.querySelector('#ap-modal').innerHTML = ''; reiniciarLote(cont._tsAps || [], repintar); }
     });
   };
-  /* ---------- Soporte: pruebas de un AP y resumen de qué hacer ---------- */
+
+  /* ---------- Consulta de clave por SSID (solo administrador; en vivo, no se guarda) ---------- */
+  var CL = { q: '', apKey: null, ver: {} };
+  V['clave-ssid'] = function (cont) {
+    var lista = buscarTS(CL.q), MOSTRAR = 200;
+    var apClave = function (a) { return a.marca + '|' + a.serial; };
+    var ap = CL.apKey ? apPorClave(CL.apKey) : null;
+    var ssids = ap ? infoAp(ap).ssids : [];
+    cont.innerHTML =
+      '<div class="iv-head"><h2>\uD83D\uDD11 Consulta de clave</h2><p class="iv-sub">Busca un AP, elige el SSID y consulta su clave. Solo administrador \u00b7 se pide en vivo al equipo y no se guarda.</p></div>' +
+      '<div class="iv-card ts-buscar"><input type="search" id="cl-q" placeholder="Nombre, MAC, IP, grupo o login" value="' + esc(CL.q) + '" autocomplete="off">' +
+        '<button type="button" class="iv-btn" id="cl-ir">Buscar</button>' +
+        '<button type="button" class="iv-btn iv-btn-sec" id="cl-limpiar">Limpiar</button></div>' +
+      '<div class="iv-card">' +
+        (CL.q ? (lista.length ? '<div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr><th>Nombre</th><th>Marca</th><th>Controladora</th><th>Grupo</th><th></th></tr></thead><tbody>' +
+            lista.slice(0, MOSTRAR).map(function (a) { var k = apClave(a); return '<tr class="' + (CL.apKey === k ? 'ts-sel' : '') + '"><td><b>' + esc(a.nombre) + '</b></td><td>' + esc(a.marca) + '</td><td>' + esc(a.cuenta || a.controladora || '') + '</td><td>' + esc(a.grupo || '') + '</td>' +
+              '<td><button type="button" class="iv-btn iv-btn-sec" data-cl-ap="' + esc(k) + '">Elegir</button></td></tr>'; }).join('') +
+            '</tbody></table></div>' + (lista.length > MOSTRAR ? '<p class="iv-muted">Se muestran los primeros ' + MOSTRAR + ', afina la b\u00fasqueda.</p>' : '')
+          : '<p class="iv-muted">No se encontr\u00f3 ning\u00fan AP con "' + esc(CL.q) + '".</p>')
+        : '<p class="iv-muted">Escribe arriba qu\u00e9 AP buscar.</p>') +
+      '</div>' +
+      (ap ? tarjetaClave(ap, ssids) : '') +
+      '<div id="ap-modal"></div>';
+    if (cont._cl) return;
+    cont._cl = true;
+    var repintar = function () { var y = window.scrollY; V['clave-ssid'](cont); window.scrollTo(0, y); };
+    var buscar = function () { CL.q = cont.querySelector('#cl-q').value; repintar(); var i = cont.querySelector('#cl-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+    cont.addEventListener('keydown', function (e) { if (e.target.id === 'cl-q' && e.key === 'Enter') buscar(); });
+    cont.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.id === 'cl-ir') { buscar(); return; }
+      if (t.id === 'cl-limpiar') { CL.q = ''; CL.apKey = null; CL.ver = {}; repintar(); return; }
+      var pick = t.closest('[data-cl-ap]');
+      if (pick) { CL.apKey = pick.getAttribute('data-cl-ap'); CL.ver = {}; repintar(); return; }
+      var ver = t.closest('[data-cl-ssid]');
+      if (ver) { consultarClave(apPorClave(CL.apKey), ver.getAttribute('data-cl-ssid'), repintar); return; }
+      var cop = t.closest('[data-cl-copiar]');
+      if (cop) { var v = cop.getAttribute('data-cl-copiar'); if (navigator.clipboard) navigator.clipboard.writeText(v); cop.textContent = '\u2714 Copiado'; setTimeout(function () { cop.textContent = '\uD83D\uDCCB Copiar'; }, 1500); return; }
+    });
+  };
+  function tarjetaClave(ap, ssids) {
+    var filas = ssids.length ? ssids.map(function (s) {
+      var st = CL.ver[s.nombre] || {};
+      var der = st.cargando ? '<span class="iv-muted">Consultando\u2026</span>'
+        : st.error ? '<span class="iv-rojo">' + esc(st.error) + '</span>'
+        : st.clave != null ? '<code style="font-size:15px">' + esc(st.clave || '(sin clave)') + '</code> <button type="button" class="iv-btn iv-btn-sec" data-cl-copiar="' + esc(st.clave) + '">\uD83D\uDCCB Copiar</button>'
+        : '<button type="button" class="iv-btn iv-btn-sec" data-cl-ssid="' + esc(s.nombre) + '">\uD83D\uDC41 Ver clave</button>';
+      return '<tr><td><b>' + esc(s.nombre) + '</b>' + (s.oculto ? ' <span class="dt-oculta">Oculta</span>' : '') + '</td><td>' + esc(s.bandas || '\u2014') + '</td><td>' + (s.vlan ? ('VLAN ' + esc(s.vlan)) : '\u2014') + '</td><td style="text-align:right">' + der + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="iv-muted">Este AP no tiene SSID detectados todav\u00eda.</td></tr>';
+    return '<div class="iv-card">' +
+      '<h3>' + esc(ap.nombre) + '</h3>' +
+      '<p class="iv-sub">' + esc(ap.marca) + ' \u00b7 ' + esc(ap.cuenta || ap.controladora || '') + (ap.mac ? ' \u00b7 ' + esc(ap.mac) : '') + '</p>' +
+      '<table class="iv-tabla"><thead><tr><th>SSID</th><th>Bandas</th><th>VLAN</th><th></th></tr></thead><tbody>' + filas + '</tbody></table>' +
+      '<p class="iv-muted" style="margin-top:8px">La clave se pide en vivo al equipo y no se guarda.</p></div>';
+  }
+  function consultarClave(ap, ssid, repintar) {
+    if (!ap) return;
+    CL.ver[ssid] = { cargando: true }; repintar();
+    enviarAccion('/clave', { marca: ap.marca, controladora: ap.controladora, cuenta: ap.cuenta, serial: ap.serial, mac: ap.mac, nombre: ap.nombre, sitio: ap.sitio, zona: ap.zona, grupo: ap.grupo, hwId: ap.hwId, ssid: ssid },
+      function (ok, err, r) {
+        CL.ver[ssid] = ok ? { clave: (r && r.clave) || '' } : { error: err || 'No se pudo consultar' };
+        repintar();
+      });
+  }
+  /* ---------- Cambiar clave de un SSID (solo administrador; con historial de quién y cuándo) ---------- */
+  var CM = { q: '', apKey: null, hist: null, marcasClave: null };
+  function cargarHistorialClave(listo) {
+    cargarAcciones(function (A) {
+      if (!A || !A.url) { listo([]); return; }
+      fetch(A.url + '/historial-clave').then(function (r) { return r.json(); }).then(function (r) { listo((r && r.cambios) || []); }).catch(function () { listo([]); });
+    });
+  }
+  V['cambiar-clave'] = function (cont) {
+    var lista = buscarTS(CM.q), MOSTRAR = 200;
+    var apClave = function (a) { return a.marca + '|' + a.serial; };
+    var ap = CM.apKey ? apPorClave(CM.apKey) : null;
+    var ssids = ap ? infoAp(ap).ssids : [];
+    var hist = CM.hist || [];
+    cont.innerHTML =
+      '<div class="iv-head"><h2>🔑 Cambiar clave</h2><p class="iv-sub">Busca un AP, elige el SSID y cámbiale la clave. Solo administrador · cada cambio queda en el historial (quién y cuándo, nunca la clave).</p></div>' +
+      '<div class="iv-card ts-buscar"><input type="search" id="cm-q" placeholder="Nombre, MAC, IP, grupo o login" value="' + esc(CM.q) + '" autocomplete="off">' +
+        '<button type="button" class="iv-btn" id="cm-ir">Buscar</button>' +
+        '<button type="button" class="iv-btn iv-btn-sec" id="cm-limpiar">Limpiar</button></div>' +
+      '<div class="iv-card">' +
+        (CM.q ? (lista.length ? '<div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr><th>Nombre</th><th>Marca</th><th>Controladora</th><th>Grupo</th><th></th></tr></thead><tbody>' +
+            lista.slice(0, MOSTRAR).map(function (a) { var k = apClave(a); return '<tr class="' + (CM.apKey === k ? 'ts-sel' : '') + '"><td><b>' + esc(a.nombre) + '</b></td><td>' + esc(a.marca) + '</td><td>' + esc(a.cuenta || a.controladora || '') + '</td><td>' + esc(a.grupo || '') + '</td>' +
+              '<td><button type="button" class="iv-btn iv-btn-sec" data-cm-ap="' + esc(k) + '">Elegir</button></td></tr>'; }).join('') +
+            '</tbody></table></div>' + (lista.length > MOSTRAR ? '<p class="iv-muted">Se muestran los primeros ' + MOSTRAR + ', afina la búsqueda.</p>' : '')
+          : '<p class="iv-muted">No se encontró ningún AP con "' + esc(CM.q) + '".</p>')
+        : '<p class="iv-muted">Escribe arriba qué AP buscar.</p>') +
+      '</div>' +
+      (ap ? ('<div class="iv-card"><h3>' + esc(ap.nombre) + '</h3><p class="iv-sub">' + esc(ap.marca) + ' · ' + esc(ap.cuenta || ap.controladora || '') + (ap.mac ? ' · ' + esc(ap.mac) : '') + '</p>' +
+        '<table class="iv-tabla"><thead><tr><th>SSID</th><th>Bandas</th><th>VLAN</th><th>Usuarios</th><th></th></tr></thead><tbody>' +
+        (ssids.length ? ssids.map(function (s) {
+          return '<tr><td><b>' + esc(s.nombre) + '</b>' + (s.oculto ? ' <span class="dt-oculta">Oculta</span>' : '') + '</td><td>' + esc(s.bandas || '—') + '</td><td>' + (s.vlan ? ('VLAN ' + esc(s.vlan)) : '—') + '</td><td>' + num(s.n || 0) + '</td>' +
+            '<td style="text-align:right"><button type="button" class="iv-btn iv-btn-sec" data-cm-ssid="' + esc(s.nombre) + '">✏️ Cambiar clave</button></td></tr>';
+        }).join('') : '<tr><td colspan="5" class="iv-muted">Este AP no tiene SSID detectados todavía.</td></tr>') +
+        '</tbody></table></div>') : '') +
+      '<div class="iv-card"><h3>🕘 Historial de cambios</h3>' +
+        (CM.hist === null ? '<p class="iv-muted">Cargando…</p>'
+          : hist.length ? '<div class="iv-tabla-wrap"><table class="iv-tabla"><thead><tr><th>Fecha</th><th>Quién</th><th>SSID</th><th>Controladora</th><th>Resultado</th></tr></thead><tbody>' +
+            hist.map(function (h) { return '<tr><td>' + esc(h.fecha || '') + '</td><td>' + esc(h.usuario || '') + '</td><td>' + esc(h.detalle || '') + '</td><td>' + esc((h.marca || '') + (h.controladora ? ' · ' + h.controladora : '')) + '</td><td>' + (h.resultado === 'Cambiada' ? '<span style="color:#1d9e75">✔ Cambiada</span>' : '<span class="iv-rojo">' + esc(h.resultado || '') + '</span>') + '</td></tr>'; }).join('') +
+            '</tbody></table></div>' : '<p class="iv-muted">Todavía no hay cambios registrados.</p>') +
+        '<p class="iv-muted" style="margin-top:8px">El historial guarda quién y cuándo, nunca la clave.</p></div>' +
+      '<div id="ap-modal"></div>';
+    if (CM.hist === null && !cont._cmCargando) { cont._cmCargando = true; cargarHistorialClave(function (c) { CM.hist = c; cont._cmCargando = false; if (cont.isConnected) V['cambiar-clave'](cont); }); }
+    if (CM.marcasClave == null && !cont._cmEstado) { cont._cmEstado = true; cargarAcciones(function (A) { if (A && A.url) { fetch(A.url + '/estado').then(function (r) { return r.json(); }).then(function (r) { CM.marcasClave = (r && r.marcasClave) || []; }).catch(function () { CM.marcasClave = []; }); } else { CM.marcasClave = []; } }); }
+    if (cont._cm) return;
+    cont._cm = true;
+    var repintar = function () { var y = window.scrollY; V['cambiar-clave'](cont); window.scrollTo(0, y); };
+    var buscar = function () { CM.q = cont.querySelector('#cm-q').value; repintar(); var i = cont.querySelector('#cm-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+    cont.addEventListener('keydown', function (e) { if (e.target.id === 'cm-q' && e.key === 'Enter') buscar(); });
+    cont.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.id === 'cm-ir') { buscar(); return; }
+      if (t.id === 'cm-limpiar') { CM.q = ''; CM.apKey = null; repintar(); return; }
+      if (t.closest('[data-rein-no]')) { cont.querySelector('#ap-modal').innerHTML = ''; repintar(); return; }
+      var pick = t.closest('[data-cm-ap]');
+      if (pick) { CM.apKey = pick.getAttribute('data-cm-ap'); repintar(); return; }
+      var cam = t.closest('[data-cm-ssid]');
+      if (cam) { abrirCambio(cont, apPorClave(CM.apKey), cam.getAttribute('data-cm-ssid'), repintar); return; }
+      if (t.id === 'cm-aplicar') { aplicarCambio(cont, repintar); return; }
+    });
+  };
+  function controladorasConSsid(ssid) {
+    var grupos = {}, orden = [];
+    buscarTS(CM.q).forEach(function (a) {
+      if (!infoAp(a).ssids.some(function (x) { return x.nombre === ssid; })) return;
+      var ctrl = a.cuenta || a.controladora || '';
+      var k = a.marca + '|' + ctrl;
+      if (!grupos[k]) { grupos[k] = { marca: a.marca, ctrl: ctrl, controladora: a.controladora, cuenta: a.cuenta, n: 0, ap: a }; orden.push(k); }
+      grupos[k].n++;
+    });
+    return orden.map(function (k) { return grupos[k]; });
+  }
+  function abrirCambio(cont, ap, ssid, repintar) {
+    if (!ap) return;
+    cont._cmAp = ap; cont._cmSsid = ssid;
+    var grupos = controladorasConSsid(ssid);
+    if (!grupos.length) grupos = [{ marca: ap.marca, ctrl: ap.cuenta || ap.controladora || '', controladora: ap.controladora, cuenta: ap.cuenta, n: 1, ap: ap }];
+    cont._cmGrupos = grupos;
+    var wired = CM.marcasClave || [];
+    var cliente = CM.q || partesNombre(ap.nombre).login || ap.nombre;
+    var filas = grupos.map(function (g, i) {
+      var ok = wired.indexOf(g.marca) >= 0;
+      return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:0.5px solid #e5e7eb">' +
+        '<input type="checkbox" data-cm-ctrl="' + i + '" checked>' +
+        '<span style="flex:1"><b>' + esc(g.marca) + ' · ' + esc(g.ctrl) + '</b> <span class="iv-muted">· ' + num(g.n) + ' AP' + (g.n === 1 ? '' : 's') + '</span></span>' +
+        (ok ? '<span style="font-size:12px;color:#17803f">conectado</span>' : '<span style="font-size:12px;color:#9a6700">pendiente de conectar</span>') + '</label>';
+    }).join('');
+    modal(cont,
+      '<div class="ap-modal-tit">✏️ Cambiar clave · ' + esc(ssid) + '</div>' +
+      '<p class="ap-modal-txt iv-muted" style="margin:0 0 10px">Cliente <b>' + esc(cliente) + '</b> · se cambiará en las controladoras marcadas.</p>' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="min-width:95px" class="iv-muted">Clave actual</span><code id="cm-actual" style="font-size:15px">Consultando…</code></div>' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><label for="cm-n1" style="min-width:95px">Clave nueva</label><input id="cm-n1" type="text" autocomplete="off" placeholder="8 a 63 caracteres" style="flex:1"></div>' +
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><label for="cm-n2" style="min-width:95px">Repetir</label><input id="cm-n2" type="text" autocomplete="off" style="flex:1"></div>' +
+      '<div style="border:0.5px solid #e5e7eb;border-radius:8px;overflow:hidden;margin-bottom:10px">' + filas + '</div>' +
+      '<p class="ap-modal-txt iv-rojo" style="margin:0">⚠️ Los equipos conectados a <b>' + esc(ssid) + '</b> en esas controladoras se desconectarán y deberán reconfigurarse.</p>' +
+      '<div id="cm-err" class="iv-rojo" aria-live="polite" style="font-size:13px"></div>' +
+      '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">Cancelar</button>' +
+      '<button type="button" class="iv-btn ap-btn-peligro" id="cm-aplicar">Cambiar en las marcadas</button></div>');
+    enviarAccion('/clave', { marca: ap.marca, controladora: ap.controladora, cuenta: ap.cuenta, serial: serieVisible(ap.serial), mac: ap.mac, nombre: ap.nombre, sitio: ap.sitio, ssid: ssid },
+      function (ok, err, r) { var el = cont.querySelector('#cm-actual'); if (el) el.textContent = ok ? ((r && r.clave) || '(sin clave)') : (err || 'No se pudo leer'); });
+  }
+  function aplicarCambio(cont, repintar) {
+    var ssid = cont._cmSsid, grupos = cont._cmGrupos || [], err = cont.querySelector('#cm-err');
+    var n1 = (cont.querySelector('#cm-n1') || {}).value || '', n2 = (cont.querySelector('#cm-n2') || {}).value || '';
+    var poner = function (m) { if (err) err.textContent = m; };
+    if (n1.length < 8 || n1.length > 63) return poner('La clave debe tener entre 8 y 63 caracteres.');
+    if (n1 !== n2) return poner('Las dos claves no coinciden.');
+    var sel = [], marcados = cont.querySelectorAll('[data-cm-ctrl]');
+    for (var j = 0; j < marcados.length; j++) { if (marcados[j].checked) sel.push(grupos[+marcados[j].getAttribute('data-cm-ctrl')]); }
+    if (!sel.length) return poner('Marca al menos una controladora.');
+    var btn = cont.querySelector('#cm-aplicar'); if (btn) { btn.disabled = true; btn.textContent = 'Cambiando…'; }
+    poner('');
+    var res = [], i = 0;
+    (function siguiente() {
+      if (i >= sel.length) {
+        CM.hist = null;
+        modal(cont, '<div class="ap-modal-tit">Resultado del cambio · ' + esc(ssid) + '</div>' +
+          '<table class="iv-tabla" style="margin-top:8px"><tbody>' + res.map(function (x) {
+            return '<tr><td><b>' + esc(x.ctrl) + '</b></td><td>' + (x.ok ? '<span style="color:#1d9e75">✔ Cambiada</span>' : '<span class="iv-rojo">' + esc(x.err) + '</span>') + '</td></tr>';
+          }).join('') + '</tbody></table>' +
+          '<div class="ap-modal-bot"><button type="button" class="iv-btn iv-btn-sec" data-rein-no="1">Entendido</button></div>');
+        return;
+      }
+      var g = sel[i++];
+      enviarAccion('/cambiar-clave', { marca: g.marca, controladora: g.controladora, cuenta: g.cuenta, serial: serieVisible(g.ap.serial), mac: g.ap.mac, nombre: g.ap.nombre, sitio: g.ap.sitio, usuarios: infoAp(g.ap).conectados.length, ssid: ssid, nueva: n1 },
+        function (ok, e2) { res.push({ ctrl: g.marca + ' · ' + (g.ctrl || ''), ok: ok, err: e2 || 'No se pudo' }); siguiente(); });
+    })();
+  }
+    /* ---------- Soporte: pruebas de un AP y resumen de qué hacer ---------- */
   function pruebasLocales(ap) {
     var I = infoAp(ap), fa = fallasAp(ap, I.cls), out = [];
     var malas = I.conectados.filter(function (c) { var ip = String(c.ip || ''); return /^169\.254\./.test(ip) || ip === '0.0.0.0'; });
