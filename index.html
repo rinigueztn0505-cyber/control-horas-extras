@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Sistema de control y registro de horas extras del personal técnico.">
 <title>Control de Horas Extras</title>
-  <script type="module" crossorigin src="/control-horas-extras/assets/index-BaRiRWDs.js"></script>
-  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-DXMvBQ5R.css">
+  <script type="module" crossorigin src="/control-horas-extras/assets/index-PEdMRzbY.js"></script>
+  <link rel="stylesheet" crossorigin href="/control-horas-extras/assets/index-Duq6yy3Q.css">
 </head>
 <body>
 
@@ -98,9 +98,15 @@
 </section>
 
 <section id="technician-hours-summary" class="hours-summary" hidden>
-<div class="summary-header"><div><h3>Mis horas extras acumuladas</h3><p>Horas revisadas durante el mes seleccionado. Solo se suman las horas que ya fueron revisadas.</p></div>
+<div class="summary-header"><div><h3>Mis horas extras</h3><p>Resumen del mes seleccionado. Las aprobadas son las autorizadas; las registradas incluyen aprobadas y pendientes.</p></div>
 <div class="summary-month"><label for="technician-summary-month">Mes de consulta</label><input type="month" id="technician-summary-month"></div></div>
-<div id="technician-hours-total" class="hours-total-box"><span>Total acumulado</span><strong id="technician-hours-total-value">0.00 h</strong></div>
+<div class="technician-totals-grid">
+<div id="technician-hours-total" class="hours-total-box technician-total-card"><span>Mis Horas Extras Aprobadas</span><strong id="technician-hours-total-value">0 h (0.00 h)</strong><small>Solo horas autorizadas</small></div>
+<div id="technician-registered-total" class="hours-total-box technician-total-card"><span>Mis Horas Extras Registradas</span><strong id="technician-registered-total-value">0 h (0.00 h)</strong><small>Incluye aprobadas y pendientes</small></div>
+<div id="technician-pending-total" class="hours-total-box technician-total-card technician-total-pending"><span>Pendientes de aprobación</span><strong id="technician-pending-total-value">0 h (0.00 h)</strong><small>Registradas aún no autorizadas</small></div>
+</div>
+<div class="hours-legend technician-hours-legend"><span class="hours-legend-label">Leyenda por total mensual aprobado:</span><span class="hours-total-cell hours-0-10">0 - 10 h</span><span class="hours-total-cell hours-11-15">11 - 15 h</span><span class="hours-total-cell hours-16-20">16 - 20 h</span><span class="hours-total-cell hours-21-25">21 - 25 h</span><span class="hours-total-cell hours-25-30">26 - 30 h</span><span class="hours-total-cell hours-31-40">31 - 40 h</span></div>
+<div class="technician-export-actions"><button type="button" id="export-my-hours-button">Exportar mis horas</button><p id="technician-export-message" class="form-message"></p></div>
 </section>
 </section>
 </div>
